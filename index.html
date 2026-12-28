@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b3c5d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Turni PS" />
+  <title>Turni PS</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <style>
+    :root {
+      --primary: #0b3c5d;
+      --primary-light: #1d6fa5;
+      --accent: #00a896;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --sf-bg: #7f1d1d;
+      --sf-text: #fde047;
+      --f-bg: #dc2626;
+      --f-text: #ffffff;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      height: 100dvh; width: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    /* Splash Screen */
+    #splash {
+      position: fixed; inset: 0; z-index: 9999;
+      background: linear-gradient(160deg, var(--primary) 0%, #062135 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #fff; text-align: center; padding: 24px;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    #splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo {
+      width: 112px; height: 112px; border-radius: 50%;
+      background: #fff; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+      border: 4px solid rgba(255,255,255,0.25);
+      margin-bottom: 18px;
+    }
+    .splash-logo img { width: 100%; height: 100%; object-fit: cover; }
+    .splash-logo svg { width: 78px; height: 78px; }
+    .tricolore {
+      display: flex; width: 96px; height: 5px; border-radius: 3px; overflow: hidden; margin-bottom: 14px;
+    }
+    .tricolore span:nth-child(1) { flex: 1; background: #009246; }
+    .tricolore span:nth-child(2) { flex: 1; background: #ffffff; }
+    .tricolore span:nth-child(3) { flex: 1; background: #ce2b37; }
+    #splash h1 { margin: 0; font-size: 2rem; font-weight: 800; letter-spacing: 0.5px; }
+    #splash p { margin: 8px 0 0; font-size: 1rem; opacity: 0.85; }
+    #splash .tap-hint {
+      position: absolute; bottom: 28px; font-size: 0.82rem; opacity: 0.6;
+    }
+
+    /* App Shell */
+    #app { display: flex; flex-direction: column; height: 100dvh; }
+    header {
+      background: var(--primary); color: #fff;
+      padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15); flex-shrink: 0;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .header-logo {
+      width: 34px; height: 34px; border-radius: 50%; background: #fff;
+      overflow: hidden; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .header-logo img { width: 100%; height: 100%; object-fit: cover; }
+    .header-logo svg { width: 24px; height: 24px; }
+    .header-title { font-weight: 800; font-size: 1.05rem; line-height: 1.1; }
+    .header-sub { font-size: 0.72rem; opacity: 0.8; }
+    .header-actions { display: flex; gap: 6px; }
+    .btn-ghost {
+      background: rgba(255,255,255,0.15); border: none; color: #fff;
+      padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 600;
+      cursor: pointer;
+    }
+
+    main { flex: 1; overflow-y: auto; position: relative; }
+    .view { display: none; height: 100%; flex-direction: column; }
+    .view.active { display: flex; }
+
+    /* Calendar View */
+    .cal-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .cal-month-nav { display: flex; align-items: center; gap: 8px; }
+    .cal-month-label { font-weight: 800; font-size: 1rem; text-transform: capitalize; min-width: 135px; text-align: center; }
+    .icon-btn {
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      width: 32px; height: 32px; border-radius: 8px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      background: var(--card); border-bottom: 1px solid var(--border);
+      text-align: center; font-size: 0.72rem; font-weight: 700; color: var(--muted);
+      padding: 5px 0; flex-shrink: 0;
+    }
+    .cal-grid {
+      flex: 1; display: grid; grid-template-columns: repeat(7, 1fr);
+      grid-auto-rows: 1fr; gap: 1px; background: var(--border);
+      touch-action: pan-y;
+    }
+    .day-cell {
+      background: var(--card); padding: 3px; display: flex; flex-direction: column;
+      overflow: hidden; cursor: pointer; position: relative; min-height: 0;
+    }
+    .day-cell.other-month { background: #f8fafc; opacity: 0.55; }
+    .day-cell.today .day-num {
+      background: var(--primary); color: #fff; border-radius: 50%;
+    }
+    .day-cell.is-weekend { background: #fafafa; }
+    .day-cell.is-holiday { background: #fef2f2; }
+    .day-cell.is-superholiday { background: #fee2e2; }
+    .day-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+    .day-num {
+      font-size: 0.74rem; font-weight: 700; width: 20px; height: 20px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .hol-badge {
+      font-size: 0.55rem; font-weight: 800; padding: 1px 3px; border-radius: 4px;
+      line-height: 1;
+    }
+    .hol-badge.sf { background: var(--sf-bg); color: var(--sf-text); }
+    .hol-badge.f { background: var(--f-bg); color: var(--f-text); }
+    .shift-pill {
+      font-size: 0.62rem; font-weight: 700; padding: 2px 4px; border-radius: 5px;
+      color: #fff; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+    .day-dots { display: flex; flex-wrap: wrap; gap: 2px; margin-top: auto; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; }
+    .day-extra {
+      font-size: 0.56rem; font-weight: 700; color: #b45309; background: #fef3c7;
+      border-radius: 3px; padding: 0 2px; align-self: flex-start;
+    }
+
+    /* Cards & Forms */
+    .scroll-pad { padding: 12px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
+    .card {
+      background: var(--card); border-radius: var(--radius); padding: 14px;
+      box-shadow: 0 1px 4px rgba(15,23,42,0.06); border: 1px solid var(--border);
+    }
+    .card h3 { margin: 0 0 10px; font-size: 0.95rem; font-weight: 800; color: var(--primary); }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
+    .row + .row { border-top: 1px solid #f1f5f9; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .kpi {
+      background: var(--bg); padding: 10px; border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .kpi-label { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 1.15rem; font-weight: 800; color: var(--primary); margin-top: 2px; }
+
+    label { font-size: 0.8rem; font-weight: 600; color: var(--text); display: block; margin-bottom: 4px; }
+    input[type="text"], input[type="number"], input[type="date"], select, textarea {
+      width: 100%; padding: 9px 10px; border-radius: 8px;
+      border: 1px solid var(--border); font-size: 0.9rem; font-family: inherit;
+      background: #fff; color: var(--text);
+    }
+    .btn {
+      background: var(--primary); color: #fff; border: none; border-radius: 10px;
+      padding: 10px 14px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    }
+    .btn-secondary {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 12px; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-danger {
+      background: #fee2e2; color: var(--danger); border: 1px solid #fecaca;
+      border-radius: 10px; padding: 9px 12px; font-size: 0.84rem; font-weight: 700; cursor: pointer;
+    }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 6px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      border: 1px solid var(--border); background: #fff; color: var(--text); cursor: pointer;
+    }
+    .chip.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Bottom Nav */
+    nav {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: var(--card); border-top: 1px solid var(--border);
+      padding: 4px 0 max(6px, env(safe-area-inset-bottom)); flex-shrink: 0;
+    }
+    nav button {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 0.68rem; font-weight: 600; padding: 6px 2px; cursor: pointer;
+    }
+    nav button.active { color: var(--primary); }
+    nav button span.ico { font-size: 1.15rem; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.5);
+      display: none; align-items: flex-end; justify-content: center; z-index: 500;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card); width: 100%; max-width: 520px;
+      max-height: 90dvh; border-radius: 18px 18px 0 0;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-header {
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-weight: 800; font-size: 1rem; color: var(--primary);
+    }
+    .modal-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .modal-footer {
+      padding: 12px 16px; border-top: 1px solid var(--border);
+      display: flex; gap: 8px; justify-content: flex-end;
+    }
+    .badge {
+      font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 6px;
+      display: inline-block;
+    }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .toggle-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--primary); }
+    .small { font-size: 0.76rem; color: var(--muted); }
+    .ind-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+    .ind-item:last-child { border-bottom: none; }
+    .ind-color { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  </style>
+</head>
+<body>
+
+  <!-- Splash Screen -->
+  <div id="splash" onclick="hideSplash()">
+    <div class="splash-logo" id="splashLogo"></div>
+    <div class="tricolore"><span></span><span></span><span></span></div>
+    <h1>Turni PS</h1>
+    <p id="splashGreeting">Bentornato Giuseppe</p>
+    <div class="tap-hint">Tocca per continuare</div>
+  </div>
+
+  <div id="app">
+    <header>
+      <div class="header-left">
+        <div class="header-logo" id="headerLogo"></div>
+        <div>
+          <div class="header-title">Turni PS</div>
+          <div class="header-sub" id="headerSub">Agenda Volante & Indennità</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-ghost" onclick="goToday()">Oggi</button>
+        <button class="btn-ghost" onclick="openJumpDate()">Vai..</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- VIEW: CALENDARIO -->
+      <section class="view active" id="view-calendar">
+        <div class="cal-toolbar">
+          <div class="cal-month-nav">
+            <button class="icon-btn" onclick="changeMonth(-1)">‹</button>
+            <div class="cal-month-label" id="calMonthLabel"></div>
+            <button class="icon-btn" onclick="changeMonth(1)">›</button>
+          </div>
+          <div class="small" id="calMonthSummary"></div>
+        </div>
+        <div class="weekdays">
+          <div>LUN</div><div>MAR</div><div>MER</div><div>GIO</div><div>VEN</div><div>SAB</div><div>DOM</div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </section>
+
+      <!-- VIEW: CICLI -->
+      <section class="view" id="view-cycles">
+        <div class="scroll-pad">
+          <div class="card">
+            <h3>Genera Ciclo Turni</h3>
+            <label>Tipologia ciclo</label>
+            <select id="cycleType">
+              <option value="quinta">Turno in quinta (Volante: 19/24 - 13/19 - 07/13 - 00/07 - Riposo)</option>
+              <option value="corta">Settimana corta (08/14 + 2 rientri 17:30)</option>
+              <option value="lunga">Settimana lunga (08/14 e 14/20)</option>
+            </select>
+            <div class="grid-2" style="margin-top:10px;">
+              <div>
+                <label>Data inizio</label>
+                <input type="date" id="cycleStart" />
+              </div>
+              <div>
+                <label>Numero giorni</label>
+                <input type="number" id="cycleDays" value="30" min="1" max="366" />
+              </div>
+            </div>
+            <div class="toggle-row" style="margin-top:10px;">
+              <span class="small">Applica indennità automatiche (Volante / Turno in quinta)</span>
+              <input type="checkbox" id="cycleAutoInd" checked />
+            </div>
+            <div style="margin-top:12px; display:flex; gap:8px;">
+              <button class="btn" style="flex:1;" onclick="applyCycle()">Applica Ciclo</button>
+              <button class="btn-danger" onclick="clearMonthShifts()">Svuota mese</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Legenda Turni in Quinta</h3>
+            <div id="shiftLegend"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: RIEPILOGO -->
+      <section class="view" id="view-summary">
+        <div class="scroll-pad">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <h3 style="margin:0;">Riepilogo <span id="sumPeriodLabel"></span></h3>
+              <select id="sumScope" style="width:auto; padding:5px 8px;" onchange="renderSummary()">
+                <option value="month">Mese corrente</option>
+                <option value="year">Anno corrente</option>
+              </select>
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi">
+                <div class="kpi-label">Netto stimato indennità</div>
+                <div class="kpi-val" id="kpiNet">€ 0,00</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Lordo stimato indennità</div>
+                <div class="kpi-val" id="kpiGross">€ 0,00</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Straordinario / Eccedenze</div>
+                <div class="kpi-val" id="kpiExtra">+0 h</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Giorni lavorati / Ferie</div>
+                <div class="kpi-val" id="kpiDays">0 / 0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Dettaglio Indennità Maturate</h3>
+            <div id="sumAllowances"></div>
+          </div>
+
+          <div class="card">
+            <h3>Assenze & Festività</h3>
+            <div id="sumAbsences"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: IMPOSTAZIONI -->
+      <section class="view" id="view-settings">
+        <div class="scroll-pad">
+          <div class="card">
+            <h3>Profilo & Fiscale</h3>
+            <div class="grid-2">
+              <div>
+                <label>Nome</label>
+                <input type="text" id="setName" onchange="updateProfile()" />
+              </div>
+              <div>
+                <label>Aliquota IRPEF (%)</label>
+                <input type="number" id="setIrpef" step="1" min="0" max="50" onchange="updateProfile()" />
+              </div>
+            </div>
+            <div class="grid-2" style="margin-top:8px;">
+              <div>
+                <label>Ferie annuali spettanti</label>
+                <input type="number" id="setFerieTot" min="0" max="60" onchange="updateProfile()" />
+              </div>
+              <div>
+                <label>Colore tema</label>
+                <input type="color" id="setColor" style="width:100%; height:38px; padding:2px; border-radius:8px; border:1px solid var(--border);" onchange="updateTheme(this.value)" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Logo Personalizzato</h3>
+            <input type="file" id="logoFile" accept="image/*" onchange="handleLogoUpload(event)" />
+            <div style="display:flex; gap:8px; margin-top:8px;">
+              <button class="btn-secondary" onclick="resetLogo()">Ripristina pantera SVG</button>
+            </div>
+            <div class="small" style="margin-top:6px;">Puoi caricare PNG/JPG/SVG della Squadra Volante: viene salvato in locale anche offline.</div>
+          </div>
+
+          <div class="card">
+            <h3>Indennità Polizia di Stato</h3>
+            <div class="toggle-row" style="margin-bottom:8px;">
+              <span class="small"><strong>Indennità automatiche</strong> (Volante / Turno in quinta)</span>
+              <input type="checkbox" id="setAutoInd" onchange="toggleAutoInd(this.checked)" />
+            </div>
+            <div id="indList"></div>
+          </div>
+
+          <div class="card">
+            <h3>Festività & Superfestivi Italiani</h3>
+            <div class="small" style="margin-bottom:8px;">
+              Include automaticamente i giorni <strong>SF</strong> (Superfestivi) e <strong>F</strong> (Festivi), oltre a Pasqua e Pasquetta calcolate dinamicamente per ogni anno.
+            </div>
+            <div id="holList"></div>
+          </div>
+
+          <div class="card">
+            <h3>Backup & Ripristino Dati</h3>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button class="btn-secondary" onclick="exportJSON()">Esporta JSON</button>
+              <button class="btn-secondary" onclick="exportCSV()">Esporta CSV</button>
+              <button class="btn-secondary" onclick="document.getElementById('importFile').click()">Importa JSON</button>
+              <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importJSON(event)" />
+              <button class="btn-danger" onclick="resetAllData()">Reset dati</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav>
+      <button class="active" data-view="calendar" onclick="switchView('calendar')"><span class="ico">📅</span>Calendario</button>
+      <button data-view="cycles" onclick="switchView('cycles')"><span class="ico">🔄</span>Cicli</button>
+      <button data-view="summary" onclick="switchView('summary')"><span class="ico">📊</span>Riepilogo</button>
+      <button data-view="settings" onclick="switchView('settings')"><span class="ico">⚙️</span>Impostazioni</button>
+    </nav>
+  </div>
+
+  <!-- Day Modal -->
+  <div class="modal-backdrop" id="dayModal" onclick="if(event.target===this) closeDayModal()">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="modalDateTitle">Data</span>
+        <button class="icon-btn" onclick="closeDayModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="modalHolidayBanner"></div>
+        <div>
+          <label>Turno del giorno</label>
+          <div class="chip-list" id="modalShifts"></div>
+        </div>
+        <div>
+          <label>Assenza (sostituisce il turno operativo)</label>
+          <select id="modalAbsence">
+            <option value="">-- Nessuna assenza --</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label>Straordinario (ore)</label>
+            <input type="number" id="modalExtraHours" step="0.5" min="0" value="0" />
+          </div>
+          <div>
+            <label>Tipo giorno</label>
+            <select id="modalHolOverride">
+              <option value="auto">Automatico</option>
+              <option value="F">Festivo (F)</option>
+              <option value="SF">Superfestivo (SF)</option>
+              <option value="none">Feriale</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>Indennità giornaliere</label>
+          <div class="chip-list" id="modalAllowances"></div>
+        </div>
+        <div>
+          <label>Note</label>
+          <textarea id="modalNotes" rows="2" placeholder="Es. Volante 2, ordine di servizio..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-danger" onclick="deleteDayEntry()">Pulisci</button>
+        <button class="btn-secondary" onclick="closeDayModal()">Annulla</button>
+        <button class="btn" onclick="saveDayEntry()">Salva</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Jump Date Modal -->
+  <div class="modal-backdrop" id="jumpModal" onclick="if(event.target===this) this.classList.remove('open')">
+    <div class="modal">
+      <div class="modal-header">
+        <span>Vai a una data</span>
+        <button class="icon-btn" onclick="document.getElementById('jumpModal').classList.remove('open')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="date" id="jumpDateInput" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="confirmJumpDate()">Vai</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const STORAGE_KEY = 'turni_ps_state_v2';
+
+const DEFAULT_PANTHER_SVG = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="50" cy="50" r="46" fill="#0b3c5d"/>
+  <path d="M18 65 C30 58, 42 40, 58 34 C68 30, 78 32, 82 38 C76 38, 72 41, 70 46 C75 46, 80 48, 82 52 C77 54, 73 56, 70 59 C62 66, 50 66, 40 60 C34 65, 26 68, 18 65 Z" fill="#ffffff"/>
+  <text x="50" y="84" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="14" font-weight="800">VOLANTE</text>
+</svg>`;
+
+const SHIFTS = [
+  { id: 'S', label: 'Sera 19/24', short: '19/24', color: '#4338ca', autoInd: ['esterna', 'ctrl_terr', 'buono_pasto', 'serale'] },
+  { id: 'P', label: 'Pom. 13/19', short: '13/19', color: '#0369a1', autoInd: ['esterna', 'ctrl_terr', 'buono_pasto'] },
+  { id: 'M', label: 'Matt. 07/13', short: '07/13', color: '#0f766e', autoInd: ['esterna', 'ctrl_terr', 'buono_pasto'] },
+  { id: 'N', label: 'Notte 00/07', short: '00/07', color: '#1e293b', autoInd: ['esterna', 'ctrl_terr', 'notturno'] },
+  { id: 'R', label: 'Riposo', short: 'RIP', color: '#64748b', autoInd: [] },
+  { id: 'U', label: 'Ufficio 08/14', short: '08/14', color: '#2563eb', autoInd: ['buono_pasto'] },
+  { id: 'UR', label: 'Rientro 08/17:30', short: '08/17:30', color: '#1d4ed8', autoInd: ['buono_pasto'] },
+  { id: 'L', label: 'Lunga 14/20', short: '14/20', color: '#0284c7', autoInd: ['buono_pasto'] }
+];
+
+const DEFAULT_ALLOWANCES = [
+  { id: 'esterna', name: 'Servizio esterno', amount: 6.00, taxable: true, color: '#0284c7' },
+  { id: 'ctrl_terr', name: 'Controllo del territorio', amount: 5.00, taxable: true, color: '#0f766e' },
+  { id: 'buono_pasto', name: 'Buono pasto', amount: 7.00, taxable: false, color: '#16a34a' },
+  { id: 'serale', name: 'Indennità serale (FESI)', amount: 4.50, taxable: true, color: '#4338ca' },
+  { id: 'notturno', name: 'Indennità notturna', amount: 14.00, taxable: true, color: '#1e293b' },
+  { id: 'op_sede', name: 'O.P. in sede', amount: 13.00, taxable: true, color: '#b45309' },
+  { id: 'op_fs_no', name: 'O.P. fuori sede (no pern.)', amount: 18.20, taxable: true, color: '#d97706' },
+  { id: 'op_fs_si', name: 'O.P. fuori sede (con pern.)', amount: 26.00, taxable: true, color: '#92400e' },
+  { id: 'cambio_turno', name: 'Cambio turno', amount: 10.00, taxable: true, color: '#7c3aed' },
+  { id: 'reperibilita', name: 'Reperibilità / presenza qual.', amount: 10.00, taxable: true, color: '#db2777' },
+  { id: 'alta_mont', name: 'Alta montagna / speciale', amount: 5.50, taxable: true, color: '#475569' }
+];
+
+const DEFAULT_ABSENCES = [
+  'Congedo ordinario (Ferie)',
+  'Riposo compensativo',
+  'Festività soppressa',
+  'Malattia',
+  'Congedo straordinario',
+  'Legge 104',
+  'Donazione sangue',
+  'Studio (150 ore)',
+  'Sindacale',
+  'Missione / Aggiornamento',
+  'Riposo settimanale',
+  'Maternità / Paternità',
+  'Altro permesso'
+];
+
+const ITALIAN_FIXED_HOLIDAYS = [
+  { md: '01-01', label: 'Capodanno', type: 'SF' },
+  { md: '01-06', label: 'Epifania', type: 'F' },
+  { md: '04-25', label: 'Liberazione', type: 'SF' },
+  { md: '05-01', label: 'Festa dei Lavoratori', type: 'SF' },
+  { md: '06-02', label: 'Festa della Repubblica', type: 'F' },
+  { md: '08-15', label: 'Ferragosto', type: 'SF' },
+  { md: '11-01', label: 'Ognissanti', type: 'F' },
+  { md: '12-08', label: 'Immacolata Concezione', type: 'F' },
+  { md: '12-25', label: 'Natale', type: 'SF' },
+  { md: '12-26', label: 'Santo Stefano', type: 'SF' }
+];
+
+function computeEaster(year) {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(year, month - 1, day);
+}
+
+function toISO(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getHolidayInfo(iso) {
+  const [yStr, mStr, dStr] = iso.split('-');
+  const year = parseInt(yStr, 10);
+  const md = `${mStr}-${dStr}`;
+  const custom = state.holidays.find(h => h.md === md);
+  if (custom) return custom;
+  const easter = computeEaster(year);
+  const easterISO = toISO(easter);
+  const monday = new Date(easter);
+  monday.setDate(easter.getDate() + 1);
+  const mondayISO = toISO(monday);
+  if (iso === easterISO) return { md, label: 'Pasqua', type: 'F' };
+  if (iso === mondayISO) return { md, label: 'Pasquetta', type: 'F' };
+  return null;
+}
+
+function DEFAULT_STATE() {
+  return {
+    profile: { name: 'Giuseppe', irpef: 23, ferieTot: 32, themeColor: '#0b3c5d' },
+    logoDataUrl: null,
+    autoInd: true,
+    allowances: JSON.parse(JSON.stringify(DEFAULT_ALLOWANCES)),
+    holidays: JSON.parse(JSON.stringify(ITALIAN_FIXED_HOLIDAYS)),
+    days: {}
+  };
+}
+
+let state = DEFAULT_STATE();
+let curYear = new Date().getFullYear();
+let curMonth = new Date().getMonth();
+let activeDateISO = null;
+let modalSelectedShift = null;
+let modalSelectedInds = [];
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      state = Object.assign(DEFAULT_STATE(), parsed);
+      state.profile = Object.assign(DEFAULT_STATE().profile, parsed.profile || {});
+      state.days = parsed.days || {};
+      // Merge indennità mancanti senza sovrascrivere quelle esistenti
+      if (!Array.isArray(state.allowances)) state.allowances = [];
+      DEFAULT_ALLOWANCES.forEach(def => {
+        if (!state.allowances.some(a => a.id === def.id)) {
+          state.allowances.push(JSON.parse(JSON.stringify(def)));
+        }
+      });
+      // Merge festività fisse anti-duplicato
+      if (!Array.isArray(state.holidays)) state.holidays = [];
+      ITALIAN_FIXED_HOLIDAYS.forEach(def => {
+        if (!state.holidays.some(h => h.md === def.md)) {
+          state.holidays.push(JSON.parse(JSON.stringify(def)));
+        }
+      });
+    }
+  } catch (e) {
+    state = DEFAULT_STATE();
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {}
+}
+
+function hideSplash() {
+  const s = document.getElementById('splash');
+  if (s) s.classList.add('hidden');
+}
+
+function applyBranding() {
+  document.documentElement.style.setProperty('--primary', state.profile.themeColor || '#0b3c5d');
+  document.getElementById('splashGreeting').textContent = `Bentornato ${state.profile.name || 'Giuseppe'}`;
+  const html = state.logoDataUrl
+    ? `<img src="${state.logoDataUrl}" alt="Logo" />`
+    : DEFAULT_PANTHER_SVG;
+  document.getElementById('splashLogo').innerHTML = html;
+  document.getElementById('headerLogo').innerHTML = html;
+}
+
+function switchView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  const view = document.getElementById(`view-${name}`);
+  const btn = document.querySelector(`nav button[data-view="${name}"]`);
+  if (view) view.classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'summary') renderSummary();
+  if (name === 'settings') renderSettings();
+  if (name === 'cycles') renderLegend();
+}
+
+function changeMonth(delta) {
+  curMonth += delta;
+  if (curMonth < 0) { curMonth = 11; curYear--; }
+  if (curMonth > 11) { curMonth = 0; curYear++; }
+  renderCalendar();
+}
+
+function goToday() {
+  const now = new Date();
+  curYear = now.getFullYear();
+  curMonth = now.getMonth();
+  switchView('calendar');
+  renderCalendar();
+}
+
+function openJumpDate() {
+  document.getElementById('jumpDateInput').value = toISO(new Date(curYear, curMonth, 1));
+  document.getElementById('jumpModal').classList.add('open');
+}
+
+function confirmJumpDate() {
+  const val = document.getElementById('jumpDateInput').value;
+  if (val) {
+    const [y, m] = val.split('-').map(Number);
+    curYear = y; curMonth = m - 1;
+    switchView('calendar');
+    renderCalendar();
+  }
+  document.getElementById('jumpModal').classList.remove('open');
+}
+
+function renderCalendar() {
+  const months = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+  document.getElementById('calMonthLabel').textContent = `${months[curMonth]} ${curYear}`;
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+
+  const first = new Date(curYear, curMonth, 1);
+  let startDay = (first.getDay() + 6) % 7; // Mon=0
+  const startDate = new Date(curYear, curMonth, 1 - startDay);
+  const todayISO = toISO(new Date());
+
+  let monthWorked = 0;
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(startDate);
+    d.setDate(startDate.getDate() + i);
+    const iso = toISO(d);
+    const inMonth = d.getMonth() === curMonth;
+    const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+    const entry = state.days[iso] || {};
+    const autoHol = getHolidayInfo(iso);
+    let holType = null;
+    if (entry.holOverride === 'SF' || entry.holOverride === 'F') holType = entry.holOverride;
+    else if (entry.holOverride !== 'none' && autoHol) holType = autoHol.type;
+
+    const cell = document.createElement('div');
+    cell.className = 'day-cell';
+    if (!inMonth) cell.classList.add('other-month');
+    if (iso === todayISO) cell.classList.add('today');
+    if (isWeekend) cell.classList.add('is-weekend');
+    if (holType === 'SF') cell.classList.add('is-superholiday');
+    else if (holType === 'F') cell.classList.add('is-holiday');
+
+    let topHtml = `<div class="day-top"><span class="day-num">${d.getDate()}</span>`;
+    if (holType) topHtml += `<span class="hol-badge ${holType.toLowerCase()}">${holType}</span>`;
+    topHtml += `</div>`;
+
+    let bodyHtml = '';
+    if (entry.absence) {
+      bodyHtml += `<div class="shift-pill" style="background:#ef4444;">${entry.absence.split(' ')[0]}</div>`;
+    } else if (entry.shift) {
+      const sh = SHIFTS.find(s => s.id === entry.shift);
+      if (sh) {
+        bodyHtml += `<div class="shift-pill" style="background:${sh.color};">${sh.short}</div>`;
+        if (inMonth && entry.shift !== 'R') monthWorked++;
+      }
+    }
+    if (entry.extraHours > 0) {
+      bodyHtml += `<div class="day-extra">+${entry.extraHours}h</div>`;
+    }
+    if (Array.isArray(entry.allowances) && entry.allowances.length > 0) {
+      bodyHtml += `<div class="day-dots">`;
+      entry.allowances.slice(0, 6).forEach(aid => {
+        const a = state.allowances.find(x => x.id === aid);
+        if (a) bodyHtml += `<span class="dot" style="background:${a.color};"></span>`;
+      });
+      bodyHtml += `</div>`;
+    }
+
+    cell.innerHTML = topHtml + bodyHtml;
+    cell.onclick = () => openDayModal(iso);
+    grid.appendChild(cell);
+  }
+  document.getElementById('calMonthSummary').textContent = `${monthWorked} turni`;
+}
+
+function openDayModal(iso) {
+  activeDateISO = iso;
+  const entry = state.days[iso] || {};
+  modalSelectedShift = entry.shift || null;
+  modalSelectedInds = Array.isArray(entry.allowances) ? [...entry.allowances] : [];
+
+  const [y, m, d] = iso.split('-');
+  document.getElementById('modalDateTitle').textContent = `${d}/${m}/${y}`;
+
+  const autoHol = getHolidayInfo(iso);
+  const banner = document.getElementById('modalHolidayBanner');
+  if (autoHol) {
+    banner.innerHTML = `<span class="badge" style="background:${autoHol.type==='SF'?'#7f1d1d':'#dc2626'}; color:${autoHol.type==='SF'?'#fde047':'#fff'};">${autoHol.type} • ${autoHol.label}</span>`;
+  } else {
+    banner.innerHTML = '';
+  }
+
+  const absSel = document.getElementById('modalAbsence');
+  absSel.innerHTML = `<option value="">-- Nessuna assenza --</option>`;
+  DEFAULT_ABSENCES.forEach(a => {
+    const opt = document.createElement('option');
+    opt.value = a; opt.textContent = a;
+    if (entry.absence === a) opt.selected = true;
+    absSel.appendChild(opt);
+  });
+
+  document.getElementById('modalExtraHours').value = entry.extraHours || 0;
+  document.getElementById('modalHolOverride').value = entry.holOverride || 'auto';
+  document.getElementById('modalNotes').value = entry.notes || '';
+
+  renderModalShifts();
+  renderModalAllowances();
+  document.getElementById('dayModal').classList.add('open');
+}
+
+function renderModalShifts() {
+  const wrap = document.getElementById('modalShifts');
+  wrap.innerHTML = '';
+  SHIFTS.forEach(s => {
+    const btn = document.createElement('button');
+    btn.className = 'chip' + (modalSelectedShift === s.id ? ' selected' : '');
+    btn.textContent = s.label;
+    btn.onclick = () => {
+      modalSelectedShift = (modalSelectedShift === s.id) ? null : s.id;
+      if (state.autoInd && modalSelectedShift) {
+        const sh = SHIFTS.find(x => x.id === modalSelectedShift);
+        modalSelectedInds = sh ? [...sh.autoInd] : [];
+      } else if (!modalSelectedShift) {
+        modalSelectedInds = [];
+      }
+      renderModalShifts();
+      renderModalAllowances();
+    };
+    wrap.appendChild(btn);
+  });
+}
+
+function renderModalAllowances() {
+  const wrap = document.getElementById('modalAllowances');
+  wrap.innerHTML = '';
+  state.allowances.forEach(a => {
+    const btn = document.createElement('button');
+    btn.className = 'chip' + (modalSelectedInds.includes(a.id) ? ' selected' : '');
+    btn.textContent = `${a.name} (€${a.amount.toFixed(2)})`;
+    btn.onclick = () => {
+      if (modalSelectedInds.includes(a.id)) {
+        modalSelectedInds = modalSelectedInds.filter(x => x !== a.id);
+      } else {
+        modalSelectedInds.push(a.id);
+      }
+      renderModalAllowances();
+    };
+    wrap.appendChild(btn);
+  });
+}
+
+function saveDayEntry() {
+  if (!activeDateISO) return;
+  const absence = document.getElementById('modalAbsence').value;
+  const extraHours = parseFloat(document.getElementById('modalExtraHours').value) || 0;
+  const holOverride = document.getElementById('modalHolOverride').value;
+  const notes = document.getElementById('modalNotes').value.trim();
+
+  const allowances = absence ? [] : [...modalSelectedInds];
+  state.days[activeDateISO] = {
+    shift: absence ? null : modalSelectedShift,
+    absence: absence || null,
+    extraHours,
+    holOverride,
+    allowances,
+    notes
+  };
+  saveState();
+  closeDayModal();
+  renderCalendar();
+}
+
+function deleteDayEntry() {
+  if (!activeDateISO) return;
+  delete state.days[activeDateISO];
+  saveState();
+  closeDayModal();
+  renderCalendar();
+}
+
+function closeDayModal() {
+  document.getElementById('dayModal').classList.remove('open');
+}
+
+function applyCycle() {
+  const type = document.getElementById('cycleType').value;
+  const startStr = document.getElementById('cycleStart').value;
+  const count = parseInt(document.getElementById('cycleDays').value, 10) || 30;
+  const autoInd = document.getElementById('cycleAutoInd').checked;
+  if (!startStr) { alert('Seleziona una data di inizio.'); return; }
+
+  const [y, m, d] = startStr.split('-').map(Number);
+  const start = new Date(y, m - 1, d);
+  const patternQuinta = ['S', 'P', 'M', 'N', 'R'];
+
+  for (let i = 0; i < count; i++) {
+    const cur = new Date(start);
+    cur.setDate(start.getDate() + i);
+    const iso = toISO(cur);
+    let shId = 'R';
+    if (type === 'quinta') {
+      shId = patternQuinta[i % 5];
+    } else if (type === 'corta') {
+      const dow = cur.getDay();
+      if (dow === 0 || dow === 6) shId = 'R';
+      else if (dow === 1 || dow === 3) shId = 'UR';
+      else shId = 'U';
+    } else if (type === 'lunga') {
+      const dow = cur.getDay();
+      if (dow === 0) shId = 'R';
+      else if (dow % 2 === 0) shId = 'L';
+      else shId = 'U';
+    }
+    const sh = SHIFTS.find(x => x.id === shId);
+    state.days[iso] = {
+      shift: shId,
+      absence: null,
+      extraHours: 0,
+      holOverride: 'auto',
+      allowances: (autoInd && sh) ? [...sh.autoInd] : [],
+      notes: ''
+    };
+  }
+  saveState();
+  curYear = y; curMonth = m - 1;
+  switchView('calendar');
+  renderCalendar();
+}
+
+function clearMonthShifts() {
+  if (!confirm('Vuoi cancellare tutti i turni del mese visualizzato?')) return;
+  const prefix = `${curYear}-${String(curMonth + 1).padStart(2, '0')}-`;
+  Object.keys(state.days).forEach(k => { if (k.startsWith(prefix)) delete state.days[k]; });
+  saveState();
+  renderCalendar();
+}
+
+function renderLegend() {
+  const wrap = document.getElementById('shiftLegend');
+  wrap.innerHTML = SHIFTS.map(s => `
+    <div class="row">
+      <span class="shift-pill" style="background:${s.color}; min-width:74px;">${s.short}</span>
+      <span style="flex:1; font-size:0.84rem; font-weight:600;">${s.label}</span>
+    </div>
+  `).join('');
+}
+
+function renderSummary() {
+  const scope = document.getElementById('sumScope').value;
+  const prefix = scope === 'month'
+    ? `${curYear}-${String(curMonth + 1).padStart(2, '0')}-`
+    : `${curYear}-`;
+  document.getElementById('sumPeriodLabel').textContent = scope === 'month'
+    ? `${String(curMonth + 1).padStart(2, '0')}/${curYear}`
+    : `${curYear}`;
+
+  const irpef = (state.profile.irpef || 23) / 100;
+  let grossTotal = 0, netTotal = 0, extraH = 0, worked = 0, ferie = 0;
+  const counts = {};
+  const absCounts = {};
+
+  Object.entries(state.days).forEach(([iso, entry]) => {
+    if (!iso.startsWith(prefix)) return;
+    if (entry.extraHours) extraH += Number(entry.extraHours);
+    if (entry.absence) {
+      absCounts[entry.absence] = (absCounts[entry.absence] || 0) + 1;
+      if (entry.absence.toLowerCase().includes('ferie')) ferie++;
+    } else if (entry.shift && entry.shift !== 'R') {
+      worked++;
+    }
+    if (Array.isArray(entry.allowances)) {
+      entry.allowances.forEach(aid => {
+        counts[aid] = (counts[aid] || 0) + 1;
+      });
+    }
+  });
+
+  const indHtml = Object.keys(counts).length === 0
+    ? `<div class="small">Nessuna indennità registrata nel periodo.</div>`
+    : Object.entries(counts).map(([aid, cnt]) => {
+        const a = state.allowances.find(x => x.id === aid);
+        if (!a) return '';
+        const g = a.amount * cnt;
+        const n = a.taxable ? g * (1 - irpef) : g;
+        grossTotal += g; netTotal += n;
+        return `<div class="row">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="ind-color" style="background:${a.color};"></span>
+            <span style="font-size:0.84rem; font-weight:600;">${a.name} × ${cnt}</span>
+          </div>
+          <div style="text-align:right; font-size:0.82rem;">
+            <strong>€ ${n.toFixed(2)}</strong><br/><span class="small">lordo € ${g.toFixed(2)}</span>
+          </div>
+        </div>`;
+      }).join('');
+
+  document.getElementById('kpiNet').textContent = `€ ${netTotal.toFixed(2)}`;
+  document.getElementById('kpiGross').textContent = `€ ${grossTotal.toFixed(2)}`;
+  document.getElementById('kpiExtra').textContent = `+${extraH} h`;
+  document.getElementById('kpiDays').textContent = `${worked} / ${ferie}`;
+  document.getElementById('sumAllowances').innerHTML = indHtml;
+
+  const absHtml = Object.keys(absCounts).length === 0
+    ? `<div class="small">Nessuna assenza nel periodo.</div>`
+    : Object.entries(absCounts).map(([k, v]) => `<div class="row"><span>${k}</span><strong>${v} gg</strong></div>`).join('');
+  document.getElementById('sumAbsences').innerHTML = absHtml;
+}
+
+function renderSettings() {
+  document.getElementById('setName').value = state.profile.name || 'Giuseppe';
+  document.getElementById('setIrpef').value = state.profile.irpef ?? 23;
+  document.getElementById('setFerieTot').value = state.profile.ferieTot ?? 32;
+  document.getElementById('setColor').value = state.profile.themeColor || '#0b3c5d';
+  document.getElementById('setAutoInd').checked = !!state.autoInd;
+
+  const indList = document.getElementById('indList');
+  indList.innerHTML = state.allowances.map((a, idx) => `
+    <div class="ind-item">
+      <span class="ind-color" style="background:${a.color};"></span>
+      <div style="flex:1; font-size:0.82rem; font-weight:600;">${a.name}</div>
+      <input type="number" step="0.1" value="${a.amount}" style="width:78px; padding:5px;" onchange="updateIndAmount(${idx}, this.value)" />
+    </div>
+  `).join('');
+
+  const holList = document.getElementById('holList');
+  holList.innerHTML = state.holidays.map(h => `
+    <div class="row">
+      <span style="font-size:0.82rem;"><strong>${h.md.split('-').reverse().join('/')}</strong> — ${h.label}</span>
+      <span class="hol-badge ${h.type.toLowerCase()}">${h.type}</span>
+    </div>
+  `).join('');
+}
+
+function updateProfile() {
+  state.profile.name = document.getElementById('setName').value.trim() || 'Giuseppe';
+  state.profile.irpef = parseFloat(document.getElementById('setIrpef').value) || 0;
+  state.profile.ferieTot = parseInt(document.getElementById('setFerieTot').value, 10) || 32;
+  applyBranding();
+  saveState();
+}
+
+function updateTheme(color) {
+  state.profile.themeColor = color;
+  applyBranding();
+  saveState();
+}
+
+function toggleAutoInd(val) {
+  state.autoInd = val;
+  saveState();
+}
+
+function updateIndAmount(idx, val) {
+  state.allowances[idx].amount = parseFloat(val) || 0;
+  saveState();
+}
+
+function handleLogoUpload(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    state.logoDataUrl = e.target.result;
+    applyBranding();
+    saveState();
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetLogo() {
+  state.logoDataUrl = null;
+  applyBranding();
+  saveState();
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'turni_ps_backup.json';
+  a.click();
+}
+
+function exportCSV() {
+  const rows = [['Data','Turno','Assenza','Straordinario','Indennita','Note']];
+  Object.keys(state.days).sort().forEach(iso => {
+    const e = state.days[iso];
+    rows.push([
+      iso,
+      e.shift || '',
+      e.absence || '',
+      e.extraHours || 0,
+      (e.allowances || []).join(';'),
+      (e.notes || '').replace(/"/g, '""')
+    ]);
+  });
+  const csv = rows.map(r => r.map(c => `"${c}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'turni_ps.csv';
+  a.click();
+}
+
+function importJSON(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      loadState();
+      applyBranding();
+      renderCalendar();
+      renderSettings();
+      alert('Backup importato con successo!');
+    } catch (err) {
+      alert('File JSON non valido.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function resetAllData() {
+  if (!confirm('Sicuro di voler cancellare tutti i dati salvati?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  state = DEFAULT_STATE();
+  applyBranding();
+  renderCalendar();
+  renderSettings();
+}
+
+// Swipe orizzontale calendario
+let touchStartX = 0;
+document.getElementById('calGrid').addEventListener('touchstart', e => {
+  touchStartX = e.changedTouches[0].screenX;
+}, { passive: true });
+document.getElementById('calGrid').addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].screenX - touchStartX;
+  if (Math.abs(dx) > 60) changeMonth(dx < 0 ? 1 : -1);
+}, { passive: true });
+
+// Init
+document.getElementById('cycleStart').value = toISO(new Date());
+loadState();
+applyBranding();
+renderCalendar();
+renderLegend();
+setTimeout(hideSplash, 1400);
+
+// Registra Service Worker (funziona su HTTPS / localhost)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+}
+</script>
+</body>
+</html>
