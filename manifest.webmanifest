@@ -17,7 +17,7 @@
       "purpose": "any"
     },
     {
-      "src": "./pantera.jpg",
+      "src": "./pantera.jpeg",
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "any maskable"
