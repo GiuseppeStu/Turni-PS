@@ -12,13 +12,7 @@
   "icons": [
     {
       "src": "./pantera.jpeg",
-      "sizes": "192x192",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "./pantera.jpeg",
-      "sizes": "512x512",
+      "sizes": "2048x2048",
       "type": "image/jpeg",
       "purpose": "any maskable"
     }
