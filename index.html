@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#061326" />
+  <title>Turni PS — Agenda Turni Polizia di Stato</title>
+  <!-- Collegamento PWA con percorso relativo per GitHub Pages -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            ps: {
+              night: '#061326',
+              deep: '#0a1f3d',
+              card: '#0d213d',
+              border: '#1b3a63',
+              sky: '#2596e8',
+              cyan: '#38bdf8',
+              crimson: '#c62828',
+              text: '#f1f5f9',
+              muted: '#94a3b8'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #061326 0%, #0a1f3d 100%);
+      color: #f1f5f9;
+      overscroll-behavior-y: contain;
+    }
+
+    /* Splash screen fade-out */
+    #splashScreen {
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #splashScreen.splash-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeInUp 0.55s ease-out forwards;
+    }
+
+    @keyframes loadBar {
+      from { width: 0%; }
+      to { width: 100%; }
+    }
+    .animate-load-bar {
+      animation: loadBar 2.1s linear forwards;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.22s ease-out;
+    }
+
+    /* Celle calendario scure con bordi sottili azzurro-ardesia */
+    .cal-cell {
+      background-color: #0d213d;
+      border: 1px solid #1b3a63;
+      border-radius: 10px;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .cal-cell:active {
+      background-color: #133159;
+      transform: scale(0.97);
+    }
+    .cal-cell-today {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 14px rgba(37, 150, 232, 0.25);
+      background-color: #102a4e !important;
+    }
+    .cal-cell-holiday {
+      border-color: rgba(239, 83, 80, 0.55);
+    }
+    .cal-cell-super {
+      border-color: rgba(245, 158, 11, 0.7);
+      background: linear-gradient(180deg, rgba(198, 40, 40, 0.16) 0%, #0d213d 100%);
+    }
+
+    /* Vista calendario bloccata a schermo intero su mobile senza scroll */
+    body.view-calendar-locked {
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden;
+      padding-bottom: 0;
+    }
+    #view-calendar {
+      display: flex;
+      flex-direction: column;
+      height: calc(100dvh - 58px - 64px);
+      max-height: calc(100dvh - 58px - 64px);
+      overflow: hidden;
+    }
+    /* Assicura che .hidden vinca sempre sul display: flex di #view-calendar */
+    #view-calendar.hidden {
+      display: none !important;
+    }
+    #calendarGrid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      flex: 1;
+      min-height: 0;
+      gap: 4px;
+    }
+    .cal-cell:active {
+      background-color: #133159;
+      transform: scale(0.97);
+    }
+    .cal-cell-today {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 14px rgba(37, 150, 232, 0.25);
+      background-color: #102a4e !important;
+    }
+
+    /* Pulsante centrale Home nella bottom bar scura */
+    .home-fab {
+      box-shadow: 0 4px 16px rgba(37, 150, 232, 0.45);
+    }
+
+    /* Input scuri coerenti */
+    input, select, textarea {
+      color-scheme: dark;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-thumb { background: #1b3a63; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-ps-text pb-24">
+
+  <!-- ===================================================================== -->
+  <!-- 1. SPLASH SCREEN CON FOTO REALE ./pantera.jpg + FALLBACK ELEGANTE     -->
+  <!-- ===================================================================== -->
+  <div id="splashScreen" class="fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 text-white cursor-pointer"
+       style="background: radial-gradient(circle at top, #0f2c54 0%, #061326 65%, #040c18 100%);">
+    <div class="w-full max-w-sm animate-fade-up flex flex-col items-center">
+      <!-- Contenitore immagine reale della Squadra Volante -->
+      <div class="w-full rounded-2xl overflow-hidden border border-[#1b3a63] bg-[#0d213d] shadow-[0_12px_40px_rgba(37,150,232,0.28)]">
+        <img id="splashPanteraImg" src="./pantera.jpg" alt="Polizia di Stato - Squadra Volante"
+             class="w-full h-52 object-cover object-center"
+             onerror="this.classList.add('hidden'); document.getElementById('splashFallbackBadge').classList.remove('hidden');" />
+        <!-- Fallback tipografico elegante se pantera.jpg non è ancora caricato -->
+        <div id="splashFallbackBadge" class="hidden px-6 py-12 text-center bg-gradient-to-b from-[#0f2c54] to-[#0a1f3d]">
+          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#2596e8]/20 border border-[#38bdf8]/40 mb-3">
+            <span class="text-xl font-black tracking-tight text-[#38bdf8]">PS</span>
+          </div>
+          <p class="text-sm font-black tracking-[0.18em] text-white uppercase">Polizia di Stato</p>
+          <p class="text-xs font-bold tracking-[0.22em] text-[#38bdf8] uppercase mt-1">Agenda Turni</p>
+        </div>
+        <!-- Sottile banda cremisi istituzionale -->
+        <div class="h-[3px] w-full bg-[#c62828]"></div>
+      </div>
+
+      <!-- Messaggio di benvenuto personalizzabile -->
+      <div class="text-center mt-6 space-y-1.5">
+        <p id="splashWelcome" class="text-2xl font-extrabold tracking-tight text-white">Benvenuto Giuseppe</p>
+        <p id="splashRank" class="text-sm font-medium text-[#94a3b8]">Polizia di Stato · Agenda Turni</p>
+      </div>
+
+      <!-- Barra di caricamento sottile azzurra -->
+      <div class="w-48 h-1 bg-[#1b3a63] rounded-full overflow-hidden mt-6">
+        <div class="h-full bg-gradient-to-r from-[#2596e8] to-[#38bdf8] animate-load-bar rounded-full"></div>
+      </div>
+
+      <!-- Pulsante opzionale per entrare subito -->
+      <button id="btnEnterApp" type="button"
+              class="mt-6 px-6 py-2.5 rounded-full bg-[#2596e8] hover:bg-[#38bdf8] text-white font-bold text-xs tracking-wide shadow-lg active:scale-95 transition">
+        Entra nel Calendario
+      </button>
+      <p class="mt-2.5 text-[11px] text-[#94a3b8]/70">Tocca lo schermo per entrare subito</p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. HEADER MODERNO BLU NOTTE + LINEA CREMISI (#c62828)                 -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-[#061326]/95 backdrop-blur-md text-white shadow-lg">
+    <div class="max-w-lg mx-auto h-14 px-4 flex items-center justify-between">
+      <!-- Sinistra: Icona ricerca -->
+      <button id="btnOpenSearch" aria-label="Cerca nel calendario"
+              class="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-[#94a3b8] hover:text-white hover:bg-[#0d213d] active:scale-95 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7"/>
+          <path stroke-linecap="round" d="M20 20l-4-4"/>
+        </svg>
+      </button>
+
+      <!-- Centro: Logo pulito Turni PS -->
+      <button id="btnHeaderHome" class="flex items-center gap-1.5 select-none active:scale-95 transition">
+        <span class="text-lg font-extrabold tracking-tight text-white">Turni</span>
+        <span class="bg-[#2596e8] text-white font-black text-xs px-2 py-0.5 rounded-md leading-tight shadow-sm">PS</span>
+      </button>
+
+      <!-- Destra: Spazio pulito con indicatore rapido -->
+      <button id="btnHeaderRank" type="button" class="text-[11px] font-semibold text-[#38bdf8] bg-[#0d213d] border border-[#1b3a63] px-2.5 py-1 rounded-full">
+        PS
+      </button>
+    </div>
+    <!-- Banda/linea cremisi discreta -->
+    <div class="h-[2px] w-full bg-[#c62828]"></div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- CONTENUTO PRINCIPALE                                                  -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 w-full max-w-lg mx-auto">
+
+    <!-- ================= VISTA 1: CALENDARIO (TEMA SCURO PS) ================= -->
+    <section id="view-calendar" class="select-none px-2.5 pt-2 pb-2">
+      <!-- Barra mese: Dicembre 2026 | [Oggi][Vai..] -->
+      <div class="flex items-center justify-between px-1 pb-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <h1 id="calendarTitle" class="text-xl font-bold text-[#f1f5f9] tracking-tight leading-none capitalize">
+            Dicembre 2026
+          </h1>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnGoToday" type="button"
+                  class="bg-[#0d213d] hover:bg-[#133159] border border-[#1b3a63] text-[#38bdf8] text-xs font-bold px-2.5 py-1 rounded-lg active:scale-95 transition">
+            Oggi
+          </button>
+          <button id="btnOpenGoto" type="button"
+                  class="bg-[#2596e8] hover:bg-[#38bdf8] text-white text-xs font-bold px-2.5 py-1 rounded-lg shadow-sm active:scale-95 transition">
+            Vai..
+          </button>
+        </div>
+      </div>
+
+      <!-- Intestazione giorni settimana -->
+      <div class="grid grid-cols-7 text-center text-[10px] font-bold uppercase tracking-wider pb-1 shrink-0">
+        <div class="text-[#94a3b8]">lun</div>
+        <div class="text-[#94a3b8]">mar</div>
+        <div class="text-[#94a3b8]">mer</div>
+        <div class="text-[#94a3b8]">gio</div>
+        <div class="text-[#94a3b8]">ven</div>
+        <div class="text-[#94a3b8]">sab</div>
+        <div class="text-[#ef5350]">dom</div>
+      </div>
+
+      <!-- Griglia giorni mese (sempre 6 righe fisse, swipe orizzontale) -->
+      <div id="calendarGrid"></div>
+
+      <!-- Barra sintetica fissa sotto il calendario: Guadagni + Giorni lavorati -->
+      <div class="mt-2 px-3 py-2 bg-[#0d213d] border border-[#1b3a63] rounded-xl flex items-center justify-between gap-2 text-xs shadow-sm shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="flex flex-col leading-tight">
+            <span class="text-[9px] uppercase tracking-wider text-[#94a3b8] font-bold">Indennità</span>
+            <span id="calFooterTotal" class="font-bold text-[#38bdf8] text-sm">€ 0,00</span>
+          </div>
+          <div class="h-6 w-px bg-[#1b3a63]"></div>
+          <div class="flex flex-col leading-tight">
+            <span class="text-[9px] uppercase tracking-wider text-[#94a3b8] font-bold">Lavorati</span>
+            <span id="calFooterDays" class="font-bold text-[#f1f5f9] text-sm">0 gg</span>
+          </div>
+        </div>
+        <button id="btnToggleAmounts" type="button"
+                class="px-2.5 py-1 rounded-full bg-[#061326] border border-[#1b3a63] text-[#94a3b8] hover:text-white font-semibold text-[10px] active:scale-95 transition shrink-0">
+          € in celle: ON
+        </button>
+      </div>
+    </section>
+
+    <!-- ================= VISTA 2: RIEPILOGO MENSILE ================= -->
+    <section id="view-summary" class="hidden p-3 space-y-3 min-h-[75vh]">
+      <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] p-3.5 flex items-center justify-between shadow-sm">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider font-bold text-[#94a3b8]">Riepilogo Mensile</p>
+          <h2 id="summaryTitle" class="text-lg font-bold text-[#f1f5f9] capitalize">Dicembre 2026</h2>
+        </div>
+        <div class="flex gap-1.5">
+          <button id="btnSumPrev" class="w-9 h-9 rounded-xl bg-[#061326] border border-[#1b3a63] flex items-center justify-center font-bold text-[#f1f5f9] active:scale-95">‹</button>
+          <button id="btnSumNext" class="w-9 h-9 rounded-xl bg-[#061326] border border-[#1b3a63] flex items-center justify-center font-bold text-[#f1f5f9] active:scale-95">›</button>
+        </div>
+      </div>
+
+      <!-- Totali economici e ore -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] p-3.5 shadow-sm">
+          <p class="text-[11px] font-semibold text-[#94a3b8]">Indennità Totali</p>
+          <p id="sumTotalPay" class="text-2xl font-extrabold text-[#38bdf8] mt-1">€ 0,00</p>
+          <p id="sumPayModeLabel" class="text-[10px] text-[#94a3b8] mt-0.5">Visualizzazione Netta</p>
+        </div>
+        <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] p-3.5 shadow-sm">
+          <p class="text-[11px] font-semibold text-[#94a3b8]">Straordinario</p>
+          <p id="sumOTHours" class="text-2xl font-extrabold text-[#f1f5f9] mt-1">0,0 h</p>
+          <p id="sumOTMonte" class="text-[10px] text-[#94a3b8] mt-0.5">Monte ore: 55 h</p>
+        </div>
+      </div>
+
+      <!-- Ore lavorate mese -->
+      <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] p-3.5 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold text-[#f1f5f9]">Ore Ordinarie Lavorate</p>
+          <p class="text-[11px] text-[#94a3b8]">Basate sulla durata dei turni inseriti</p>
+        </div>
+        <span id="sumWorkHours" class="text-xl font-extrabold text-[#38bdf8]">0 h</span>
+      </div>
+
+      <!-- Dettaglio indennità per voce -->
+      <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] p-3.5 shadow-sm space-y-2">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-[#94a3b8]">Dettaglio Indennità Maturate</h3>
+        <div id="sumAllowancesList" class="space-y-1.5 text-sm"></div>
+      </div>
+
+      <!-- Contatori Assenze e Congedi -->
+      <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] p-3.5 shadow-sm space-y-2">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-[#94a3b8]">Assenze dal Servizio (Residui)</h3>
+        <div id="sumAbsencesList" class="grid grid-cols-2 gap-2"></div>
+      </div>
+    </section>
+
+    <!-- ================= VISTA 3: MENU / IMPOSTAZIONI ================= -->
+    <section id="view-settings" class="hidden min-h-[80vh] pb-8">
+      <!-- Header interno impostazioni -->
+      <div class="bg-[#0d213d] border-b border-[#1b3a63] px-4 py-3 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-[#f1f5f9]">Impostazioni Polizia di Stato</h2>
+          <p class="text-[11px] text-[#94a3b8]">Tutti i dati restano salvati solo sul telefono</p>
+        </div>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2596e8]/20 text-[#38bdf8] border border-[#38bdf8]/30">Solo PS</span>
+      </div>
+
+      <div class="p-3 space-y-3">
+        <!-- Profilo, Grado PS, Nome, Aliquota IRPEF, Monte ore -->
+        <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] overflow-hidden shadow-sm">
+          <div class="px-4 py-2.5 bg-[#061326]/60 border-b border-[#1b3a63]">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#94a3b8]">Profilo, Grado e Aliquote</h3>
+          </div>
+          <div class="p-4 space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-[#94a3b8] mb-1">Nome mostrato nello splash screen</label>
+              <input id="cfgUserName" type="text" placeholder="Giuseppe"
+                     class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-3 py-2 text-sm focus:outline-none focus:border-[#38bdf8]" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-[#94a3b8] mb-1">Grado (Esclusivamente Polizia di Stato)</label>
+              <select id="cfgRank" class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-3 py-2 text-sm focus:outline-none focus:border-[#38bdf8]"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-[#94a3b8] mb-1">Aliquota IRPEF (%)</label>
+                <input id="cfgIrpef" type="number" min="0" max="60" step="1"
+                       class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-3 py-2 text-sm focus:outline-none focus:border-[#38bdf8]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#94a3b8] mb-1">Retribuzione</label>
+                <select id="cfgPayMode" class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-3 py-2 text-sm focus:outline-none focus:border-[#38bdf8]">
+                  <option value="netta">Netta (Azzurro)</option>
+                  <option value="lorda">Lorda (Cremisi)</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-[#94a3b8] mb-1">Monte ore straord. (h/mese)</label>
+                <input id="cfgMonteOre" type="number" min="0" max="200" step="1"
+                       class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-3 py-2 text-sm focus:outline-none focus:border-[#38bdf8]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#94a3b8] mb-1">Inizio servizio default</label>
+                <input id="cfgDefaultStart" type="time"
+                       class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-3 py-2 text-sm focus:outline-none focus:border-[#38bdf8]" />
+              </div>
+            </div>
+            <!-- Controllo grandezza caratteri -->
+            <div class="flex items-center justify-between bg-[#061326] border border-[#1b3a63] rounded-xl px-3 py-2">
+              <div>
+                <p class="text-xs font-semibold text-[#f1f5f9]">Grandezza caratteri calendario</p>
+                <p class="text-[10px] text-[#94a3b8]">Scala solo i testi dentro le celle del calendario</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btnFontMinus" type="button" class="w-8 h-8 rounded-lg bg-[#0d213d] border border-[#1b3a63] text-[#38bdf8] font-bold text-sm active:scale-95">A−</button>
+                <span id="fontScaleLabel" class="text-xs font-bold text-[#f1f5f9] w-10 text-center">100%</span>
+                <button id="btnFontPlus" type="button" class="w-8 h-8 rounded-lg bg-[#0d213d] border border-[#1b3a63] text-[#38bdf8] font-bold text-sm active:scale-95">A+</button>
+              </div>
+            </div>
+            <button id="btnSaveProfile" type="button"
+                    class="w-full py-2.5 rounded-xl bg-[#2596e8] hover:bg-[#38bdf8] text-white font-bold text-xs shadow-sm active:scale-95 transition">
+              Salva Profilo e Aliquote
+            </button>
+          </div>
+        </div>
+
+        <!-- Turnazione Personalizzabile -->
+        <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] overflow-hidden shadow-sm">
+          <div class="px-4 py-2.5 bg-[#061326]/60 border-b border-[#1b3a63] flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#94a3b8]">Turnazione Personalizzabile</h3>
+            <span class="text-[11px] font-semibold text-[#38bdf8]">Default: Quinta</span>
+          </div>
+          <div class="p-4 space-y-3">
+            <p class="text-[11px] text-[#94a3b8]">
+              Modifica l'ordine della sequenza (<strong class="text-white">N</strong>=Notte 01-07, <strong class="text-white">S</strong>=Sera 19-01, <strong class="text-white">P</strong>=Pomeriggio 13-19, <strong class="text-white">M</strong>=Mattina 07-13, <strong class="text-white">M8</strong>=08-14, <strong class="text-white">RI</strong>=Rientro 08-17:30, <strong class="text-white">P14</strong>=14-20, <strong class="text-white">R</strong>=Riposo, <strong class="text-white">RS</strong>=Rip. Sett.).
+            </p>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btnPresetQuinta" type="button" class="py-1.5 px-2 rounded-lg bg-[#061326] border border-[#1b3a63] text-[#38bdf8] text-[10px] font-bold hover:border-[#38bdf8] active:scale-95 transition">Quinta (S-P-M-N-R)</button>
+              <button id="btnPresetCorta" type="button" class="py-1.5 px-2 rounded-lg bg-[#061326] border border-[#1b3a63] text-[#38bdf8] text-[10px] font-bold hover:border-[#38bdf8] active:scale-95 transition">Sett. Corta (8-14 + 2 Rientri)</button>
+              <button id="btnPresetLungaM" type="button" class="py-1.5 px-2 rounded-lg bg-[#061326] border border-[#1b3a63] text-[#38bdf8] text-[10px] font-bold hover:border-[#38bdf8] active:scale-95 transition">Sett. Lunga M (8-14 lun-sab)</button>
+              <button id="btnPresetLungaP" type="button" class="py-1.5 px-2 rounded-lg bg-[#061326] border border-[#1b3a63] text-[#38bdf8] text-[10px] font-bold hover:border-[#38bdf8] active:scale-95 transition">Sett. Lunga P (14-20 lun-sab)</button>
+            </div>
+            <div id="rotationChips" class="flex flex-wrap gap-1.5"></div>
+            <div class="flex gap-2">
+              <select id="addRotCode" class="flex-1 rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2.5 py-2 text-xs">
+                <option value="N">Notte (01:00–07:00)</option>
+                <option value="S">Sera (19:00–01:00)</option>
+                <option value="P">Pomeriggio (13:00–19:00)</option>
+                <option value="M">Mattina (07:00–13:00)</option>
+                <option value="M8">Mattina 8-14 (08:00–14:00)</option>
+                <option value="RI">Rientro (08:00–17:30)</option>
+                <option value="P14">Pomeriggio 14-20 (14:00–20:00)</option>
+                <option value="R">Riposo</option>
+                <option value="RS">Riposo Settimanale</option>
+              </select>
+              <button id="btnAddRotStep" type="button" class="px-3 py-2 rounded-xl bg-[#2596e8] text-white text-xs font-bold">+ Aggiungi</button>
+              <button id="btnResetRot" type="button" class="px-2.5 py-2 rounded-xl border border-[#1b3a63] text-[#94a3b8] text-xs font-semibold">Reset 5ª</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-[#94a3b8] mb-1">Data di partenza ciclo</label>
+                <input id="cfgGenStart" type="date" class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#94a3b8] mb-1">Genera per (mesi)</label>
+                <input id="cfgGenMonths" type="number" min="1" max="24" value="6" class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2.5 py-2 text-xs" />
+              </div>
+            </div>
+            <button id="btnGenerateRotation" type="button"
+                    class="w-full py-2.5 rounded-xl bg-[#133159] border border-[#38bdf8]/40 text-[#38bdf8] font-bold text-xs active:scale-95 transition">
+              Applica Turnazione sul Calendario
+            </button>
+          </div>
+        </div>
+
+        <!-- Indennità Precaricate e Personalizzate -->
+        <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] overflow-hidden shadow-sm">
+          <div class="px-4 py-2.5 bg-[#061326]/60 border-b border-[#1b3a63] flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#94a3b8]">Indennità (Netta / Lorda)</h3>
+            <button id="btnToggleNewAllow" type="button" class="text-[11px] font-bold text-[#38bdf8]">+ Nuova</button>
+          </div>
+          <div id="newAllowanceBox" class="hidden p-3 bg-[#061326]/50 border-b border-[#1b3a63] space-y-2">
+            <input id="newAllowName" type="text" placeholder="Nome indennità (es. Guida veloce)" class="w-full rounded-lg bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2.5 py-1.5 text-xs" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="newAllowVal" type="number" step="0.01" placeholder="Importo €" class="rounded-lg bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2.5 py-1.5 text-xs" />
+              <select id="newAllowType" class="rounded-lg bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2.5 py-1.5 text-xs">
+                <option value="netta">Netta</option>
+                <option value="lorda">Lorda</option>
+              </select>
+            </div>
+            <button id="btnCreateAllowance" type="button" class="w-full py-1.5 rounded-lg bg-[#2596e8] text-white text-xs font-bold">Aggiungi Indennità</button>
+          </div>
+          <div id="settingsAllowancesList" class="divide-y divide-[#1b3a63]"></div>
+        </div>
+
+        <!-- Assenze dal Servizio con contatori modificabili -->
+        <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] overflow-hidden shadow-sm">
+          <div class="px-4 py-2.5 bg-[#061326]/60 border-b border-[#1b3a63]">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#94a3b8]">Assenze dal Servizio (Contatori)</h3>
+          </div>
+          <div id="settingsAbsencesList" class="divide-y divide-[#1b3a63]"></div>
+        </div>
+
+        <!-- Festività Personalizzate -->
+        <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] overflow-hidden shadow-sm">
+          <div class="px-4 py-2.5 bg-[#061326]/60 border-b border-[#1b3a63]">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#94a3b8]">Festività Personalizzate (es. Santo Patrono)</h3>
+          </div>
+          <div class="p-4 space-y-2.5">
+            <div class="grid grid-cols-3 gap-2">
+              <input id="customHolDay" type="number" min="1" max="31" placeholder="Giorno (es. 5)" class="rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2.5 py-2 text-xs" />
+              <select id="customHolMonth" class="rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2 py-2 text-xs">
+                <option value="01">Gen</option><option value="02">Feb</option><option value="03">Mar</option>
+                <option value="04">Apr</option><option value="05">Mag</option><option value="06">Giu</option>
+                <option value="07">Lug</option><option value="08" selected>Ago</option><option value="09">Set</option>
+                <option value="10">Ott</option><option value="11">Nov</option><option value="12">Dic</option>
+              </select>
+              <button id="btnAddCustomHol" type="button" class="rounded-xl bg-[#c62828] text-white text-xs font-bold">+ Aggiungi</button>
+            </div>
+            <input id="customHolName" type="text" placeholder="Nome (es. Santo Patrono)" class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-3 py-2 text-xs" />
+            <div id="customHolList" class="space-y-1.5 pt-1"></div>
+          </div>
+        </div>
+
+        <!-- Backup e Ripristino -->
+        <div class="bg-[#0d213d] rounded-2xl border border-[#1b3a63] overflow-hidden shadow-sm">
+          <div class="px-4 py-2.5 bg-[#061326]/60 border-b border-[#1b3a63]">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#94a3b8]">Backup e Ripristino</h3>
+          </div>
+          <div class="p-4 space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnExportJSON" type="button" class="py-2.5 rounded-xl bg-emerald-600/90 text-white text-xs font-bold active:scale-95">↓ Esporta JSON</button>
+              <label class="py-2.5 rounded-xl bg-[#2596e8] text-white text-xs font-bold text-center cursor-pointer active:scale-95">
+                ↑ Importa JSON
+                <input id="inputImportJSON" type="file" accept="application/json,.json" class="hidden" />
+              </label>
+            </div>
+            <button id="btnExportCSV" type="button" class="w-full py-2.5 rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] text-xs font-semibold active:scale-95">
+              Esporta Riepilogo Mese (CSV)
+            </button>
+            <button id="btnAskReset" type="button" class="w-full py-2.5 rounded-xl bg-[#c62828]/15 border border-[#c62828]/40 text-[#ef5350] text-xs font-bold active:scale-95">
+              Reset Completo Dati
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 3. BARRA DI NAVIGAZIONE INFERIORE SCURA SEMITRASPARENTE               -->
+  <!-- ===================================================================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-[#061326]/90 backdrop-blur-lg text-[#94a3b8] border-t border-[#1b3a63] shadow-2xl">
+    <div class="max-w-lg mx-auto h-16 px-2 grid grid-cols-5 items-center relative">
+      <!-- MENU -->
+      <button data-nav="settings" class="nav-tab flex flex-col items-center justify-center py-1 hover:text-white active:scale-95 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+        <span class="text-[9px] font-bold tracking-wide mt-0.5">MENU</span>
+      </button>
+
+      <!-- INSERISCI -->
+      <button id="btnNavInsert" class="flex flex-col items-center justify-center py-1 hover:text-white active:scale-95 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="17" rx="2"/>
+          <path stroke-linecap="round" d="M8 2v4M16 2v4M3 9h18M12 13v5M9.5 15.5h5"/>
+        </svg>
+        <span class="text-[9px] font-bold tracking-wide mt-0.5">INSERISCI</span>
+      </button>
+
+      <!-- PULSANTE CENTRALE HOME AZZURRO -->
+      <div class="flex items-center justify-center">
+        <button id="btnNavHome" aria-label="Calendario Home"
+                class="home-fab -mt-6 w-14 h-14 rounded-full bg-[#2596e8] hover:bg-[#38bdf8] text-white flex items-center justify-center border-4 border-[#061326] active:scale-95 transition">
+          <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- RIEPILOGO -->
+      <button data-nav="summary" class="nav-tab flex flex-col items-center justify-center py-1 hover:text-white active:scale-95 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M7 15v-4M12 15V7M17 15v-6"/>
+        </svg>
+        <span class="text-[9px] font-bold tracking-wide mt-0.5">RIEPILOGO</span>
+      </button>
+
+      <!-- IMPOSTAZIONI -->
+      <button data-nav="settings" class="nav-tab flex flex-col items-center justify-center py-1 hover:text-white active:scale-95 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+        </svg>
+        <span class="text-[9px] font-bold tracking-wide mt-0.5">IMPOSTAZ.</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- MODALE INSERIMENTO / DETTAGLIO GIORNO (TEMA SCURO)                    -->
+  <!-- ===================================================================== -->
+  <div id="dayModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end justify-center">
+    <div class="w-full max-w-lg bg-[#0d213d] border-t border-[#1b3a63] rounded-t-3xl max-h-[90vh] overflow-y-auto animate-slide-up shadow-2xl">
+      <div class="sticky top-0 bg-[#0d213d] border-b border-[#1b3a63] px-4 py-3 flex items-center justify-between z-10">
+        <div>
+          <h3 id="modalDateTitle" class="text-base font-bold text-[#f1f5f9] capitalize">Venerdì 25 Dicembre 2026</h3>
+          <p id="modalHolLabel" class="hidden text-xs font-semibold text-[#ef5350]"></p>
+        </div>
+        <button id="btnCloseDayModal" class="w-8 h-8 rounded-full bg-[#061326] border border-[#1b3a63] text-[#94a3b8] font-bold">✕</button>
+      </div>
+
+      <div class="p-4 space-y-4">
+        <!-- Riepilogo automatico indennità giorno -->
+        <div class="bg-[#061326] border border-[#2596e8]/40 rounded-2xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-[#94a3b8]">Totale indennità del giorno</span>
+            <span id="modalDayTotal" class="text-lg font-extrabold text-[#38bdf8]">€ 0,00</span>
+          </div>
+          <div id="modalDayBreakdown" class="mt-2 space-y-1 text-[11px] text-[#94a3b8]"></div>
+        </div>
+
+        <!-- Scelta turno -->
+        <div>
+          <label class="block text-xs font-bold text-[#f1f5f9] mb-2">Turno di servizio</label>
+          <div id="modalShiftGrid" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- Orario e servizio esterno -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-[#94a3b8] mb-1">Orario Inizio</label>
+            <input id="modalStartTime" type="time" class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2.5 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-[#94a3b8] mb-1">Orario Fine</label>
+            <input id="modalEndTime" type="time" class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2.5 py-2 text-xs" />
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between bg-[#061326] border border-[#1b3a63] rounded-xl px-3 py-2.5">
+          <span class="text-xs font-semibold text-[#f1f5f9]">Servizio esterno (attiva indennità € 3,54)</span>
+          <input id="modalExternal" type="checkbox" class="w-5 h-5 accent-[#2596e8]" />
+        </label>
+
+        <!-- Badge Assenza / Codice rapido -->
+        <div>
+          <label class="block text-xs font-bold text-[#f1f5f9] mb-1.5">Badge Assenza / Permesso</label>
+          <select id="modalBadge" class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-3 py-2 text-sm"></select>
+        </div>
+
+        <!-- Indennità extra selezionabili sul giorno -->
+        <div>
+          <label class="block text-xs font-bold text-[#f1f5f9] mb-1.5">Indennità extra del giorno</label>
+          <div id="modalExtraAllows" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+
+        <!-- Straordinario & Note -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-[#94a3b8] mb-1">Straordinario (ore)</label>
+            <input id="modalOT" type="number" min="0" max="24" step="0.5" placeholder="0" class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-[#94a3b8] mb-1">Note</label>
+            <input id="modalNote" type="text" placeholder="Es. Cambio turno" class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <!-- Azioni -->
+        <div class="grid grid-cols-2 gap-2 pt-2">
+          <button id="btnClearDay" type="button" class="py-3 rounded-xl border border-[#1b3a63] bg-[#061326] text-[#94a3b8] text-xs font-bold">Svuota</button>
+          <button id="btnSaveDay" type="button" class="py-3 rounded-xl bg-[#2596e8] text-white text-xs font-bold shadow-md">Salva giorno</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE "VAI.." (SELETTORE RAPIDO MESE/ANNO) -->
+  <div id="gotoModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-[#0d213d] border border-[#1b3a63] rounded-2xl p-4 space-y-3 shadow-2xl">
+      <h3 class="text-base font-bold text-[#f1f5f9]">Vai al mese</h3>
+      <div class="grid grid-cols-2 gap-2">
+        <select id="gotoMonth" class="rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2.5 py-2 text-sm">
+          <option value="0">Gennaio</option><option value="1">Febbraio</option><option value="2">Marzo</option>
+          <option value="3">Aprile</option><option value="4">Maggio</option><option value="5">Giugno</option>
+          <option value="6">Luglio</option><option value="7">Agosto</option><option value="8">Settembre</option>
+          <option value="9">Ottobre</option><option value="10">Novembre</option><option value="11">Dicembre</option>
+        </select>
+        <input id="gotoYear" type="number" min="2020" max="2040" value="2026" class="rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2.5 py-2 text-sm" />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btnCancelGoto" class="py-2 rounded-xl bg-[#061326] border border-[#1b3a63] text-[#94a3b8] text-xs font-bold">Annulla</button>
+        <button id="btnConfirmGoto" class="py-2 rounded-xl bg-[#2596e8] text-white text-xs font-bold">Vai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE RICERCA -->
+  <div id="searchModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-start justify-center p-4 pt-16">
+    <div class="w-full max-w-sm bg-[#0d213d] border border-[#1b3a63] rounded-2xl p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-[#f1f5f9]">Cerca turni, badge o note</h3>
+        <button id="btnCloseSearch" class="text-[#94a3b8] font-bold">✕</button>
+      </div>
+      <input id="searchInput" type="text" placeholder="Es. C.O., PL, Notte, Agg..." class="w-full rounded-xl bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-3 py-2 text-sm focus:outline-none focus:border-[#38bdf8]" />
+      <div id="searchResults" class="max-h-60 overflow-y-auto space-y-1.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- MODALE CONFERMA RESET -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden bg-black/80 flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-[#0d213d] border border-[#1b3a63] rounded-2xl p-5 space-y-3 shadow-2xl">
+      <h3 class="text-base font-bold text-[#f1f5f9]">Confermi il Reset Completo?</h3>
+      <p class="text-xs text-[#94a3b8]">Tutti i turni, i badge, le note e le impostazioni salvati su questo dispositivo verranno cancellati.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btnCancelReset" class="py-2.5 rounded-xl bg-[#061326] border border-[#1b3a63] text-[#94a3b8] text-xs font-bold">Annulla</button>
+        <button id="btnConfirmReset" class="py-2.5 rounded-xl bg-[#c62828] text-white text-xs font-bold">Elimina tutto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICA -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[110] hidden px-4 py-2 rounded-full bg-[#2596e8] text-white text-xs font-semibold shadow-xl"></div>
+
+  <script>
+    const STORAGE_KEY = 'turni_ps_data_v1';
+
+    const PS_RANKS = [
+      'Agente',
+      'Agente Scelto',
+      'Assistente',
+      'Assistente Capo',
+      'Assistente Capo Coordinatore',
+      'Vice Sovrintendente',
+      'Sovrintendente',
+      'Sovrintendente Capo',
+      'Sovrintendente Capo da 4 anni',
+      'Sovrintendente Capo Coordinatore',
+      'Vice Ispettore',
+      'Ispettore',
+      'Ispettore Capo',
+      'Ispettore Superiore',
+      'Ispettore Superiore da 8 anni',
+      'Sostituto Commissario',
+      'Sostituto Commissario Coordinatore',
+      'Vice Commissario',
+      'Commissario',
+      'Commissario Capo'
+    ];
+
+    const SHIFT_TYPES = {
+      M:   { code: 'M',   label: 'Mattina',     cellText: 'Mattina', start: '07:00', end: '13:00', nightHours: 0, external: true,  hours: 6 },
+      P:   { code: 'P',   label: 'Pomeriggio',  cellText: 'Pome...', start: '13:00', end: '19:00', nightHours: 0, external: true,  hours: 6 },
+      S:   { code: 'S',   label: 'Sera',        cellText: 'Sera',    start: '19:00', end: '01:00', nightHours: 3, external: true,  hours: 6 },
+      N:   { code: 'N',   label: 'Notte',       cellText: 'Notte',   start: '01:00', end: '07:00', nightHours: 5, external: true,  hours: 6 },
+      M8:  { code: 'M8',  label: 'Mattina 8-14',cellText: '8-14',    start: '08:00', end: '14:00', nightHours: 0, external: false, hours: 6 },
+      RI:  { code: 'RI',  label: 'Rientro',     cellText: 'Rientro', start: '08:00', end: '17:30', nightHours: 0, external: false, hours: 9 },
+      P14: { code: 'P14', label: 'Pomer. 14-20',cellText: '14-20',   start: '14:00', end: '20:00', nightHours: 0, external: false, hours: 6 },
+      R:   { code: 'R',   label: 'Riposo',      cellText: 'RIPOSO',  start: '',      end: '',      nightHours: 0, external: false, hours: 0 },
+      RS:  { code: 'RS',  label: 'Rip. Sett.',  cellText: 'RS',      start: '',      end: '',      nightHours: 0, external: false, hours: 0 },
+      AGG: { code: 'AGG', label: 'Aggiorn.',    cellText: 'Agg....', start: '08:00', end: '14:00', nightHours: 0, external: false, hours: 6 }
+    };
+
+    const HOLIDAYS_IT = {
+      '2026-01-01': { name: 'Capodanno',          type: 'super' },
+      '2026-01-06': { name: 'Epifania',           type: 'holiday' },
+      '2026-04-05': { name: 'Pasqua',             type: 'super' },
+      '2026-04-06': { name: 'Pasquetta',          type: 'holiday' },
+      '2026-04-25': { name: 'Liberazione',        type: 'holiday' },
+      '2026-05-01': { name: 'Festa Lavoratori',   type: 'super' },
+      '2026-06-02': { name: 'Festa Repubblica',   type: 'holiday' },
+      '2026-08-15': { name: 'Ferragosto',         type: 'super' },
+      '2026-11-01': { name: 'Ognissanti',         type: 'holiday' },
+      '2026-12-08': { name: 'Immacolata',         type: 'holiday' },
+      '2026-12-25': { name: 'Natale',             type: 'super' },
+      '2026-12-26': { name: 'Santo Stefano',      type: 'holiday' },
+      '2027-01-01': { name: 'Capodanno',          type: 'super' },
+      '2027-01-06': { name: 'Epifania',           type: 'holiday' },
+      '2027-03-28': { name: 'Pasqua',             type: 'super' },
+      '2027-03-29': { name: 'Pasquetta',          type: 'holiday' },
+      '2027-04-25': { name: 'Liberazione',        type: 'holiday' },
+      '2027-05-01': { name: 'Festa Lavoratori',   type: 'super' },
+      '2027-06-02': { name: 'Festa Repubblica',   type: 'holiday' },
+      '2027-08-15': { name: 'Ferragosto',         type: 'super' },
+      '2027-11-01': { name: 'Ognissanti',         type: 'holiday' },
+      '2027-12-08': { name: 'Immacolata',         type: 'holiday' },
+      '2027-12-25': { name: 'Natale',             type: 'super' },
+      '2027-12-26': { name: 'Santo Stefano',      type: 'holiday' }
+    };
+
+    const SPECIAL_HOLIDAYS_MM_DD = new Set(['01-01', '05-01', '08-15', '12-25']);
+
+    function defaultState() {
+      return {
+        entries: {}, // 'YYYY-MM-DD': { shift, start, end, external, badge, extraAllowIds:[], ot, note }
+        settings: {
+          userName: 'Giuseppe',
+          rank: 'Agente',
+          irpef: 35,
+          payMode: 'netta',
+          monteOre: 55,
+          defaultStart: '07:00',
+          showAmountsInCells: true,
+          fontScale: 100,
+          rotation: ['S', 'P', 'M', 'N', 'R'],
+          allowances: [
+            { id: 'ext',      name: 'Indennità presenza servizi esterni', amount: 3.54,   type: 'netta', system: true },
+            { id: 'night',    name: 'Indennità servizio notturno (€/h)',   amount: 2.54,   type: 'netta', system: true },
+            { id: 'holiday',  name: 'Indennità servizio festivo',          amount: 8.27,   type: 'netta', system: true },
+            { id: 'specHol',  name: 'Indennità festività particolari',     amount: 23.62,  type: 'netta', system: true },
+            { id: 'mission',  name: 'Missione',                            amount: 14.40,  type: 'netta', system: false },
+            { id: 'meal',     name: 'Buono pasto',                         amount: 7.00,   type: 'netta', system: false },
+            { id: 'change',   name: 'Cambio turno',                        amount: 8.70,   type: 'lorda', system: false },
+            { id: 'standby',  name: 'Reperibilità',                        amount: 17.50,  type: 'lorda', system: false },
+            { id: 'forfait',  name: 'Rimborso forfettario',                amount: 110.00, type: 'netta', system: false },
+            { id: 'op',       name: 'Ordine pubblico',                     amount: 13.00,  type: 'netta', system: false }
+          ],
+          absences: [
+            { id: 'C.O.', name: 'Congedo ordinario',     total: 30, unit: 'gg' },
+            { id: 'CS',   name: 'Congedo straordinario', total: 45, unit: 'gg' },
+            { id: 'PL',   name: 'Riposo legge',          total: 4,  unit: 'gg' },
+            { id: 'RS',   name: 'Riposo settimanale',    total: 0,  unit: 'gg' },
+            { id: 'RF',   name: 'Riposo festivo',        total: 0,  unit: 'gg' },
+            { id: 'RR',   name: 'Recupero riposo',       total: 0,  unit: 'gg' },
+            { id: 'L104', name: 'Permesso Legge 104',    total: 4,  unit: 'gg' },
+            { id: 'DON',  name: 'Donazione sangue',      total: 0,  unit: 'gg' },
+            { id: 'STU',  name: 'Ore studio',            total: 150, unit: 'h' },
+            { id: 'PB',   name: 'Permesso breve',        total: 54, unit: 'h' },
+            { id: 'PSIN', name: 'Permesso sindacale',    total: 36, unit: 'h' }
+          ],
+          customHolidays: []
+        }
+      };
+    }
+
+    function getHolidayInfo(dateKey) {
+      if (HOLIDAYS_IT[dateKey]) return HOLIDAYS_IT[dateKey];
+      const mmdd = dateKey.slice(5);
+      const custom = state.settings.customHolidays.find(h => h.mmdd === mmdd);
+      if (custom) {
+        return { name: custom.name, type: custom.type === 'super' ? 'super' : 'holiday' };
+      }
+      return null;
+    }
+
+    function getHolidayName(dateKey) {
+      const info = getHolidayInfo(dateKey);
+      return info ? info.name : null;
+    }
+
+    function isSuperHoliday(dateKey) {
+      const info = getHolidayInfo(dateKey);
+      if (info && info.type === 'super') return true;
+      return SPECIAL_HOLIDAYS_MM_DD.has(dateKey.slice(5));
+    }
+
+    let state = loadState();
+    let viewDate = new Date();
+    viewDate.setDate(1);
+    let selectedDayKey = formatDateKey(new Date());
+    let modalShift = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        const def = defaultState();
+        return {
+          entries: parsed.entries || {},
+          settings: {
+            ...def.settings,
+            ...(parsed.settings || {}),
+            allowances: parsed.settings?.allowances || def.settings.allowances,
+            absences: parsed.settings?.absences || def.settings.absences,
+            rotation: parsed.settings?.rotation?.length ? parsed.settings.rotation : def.settings.rotation,
+            customHolidays: parsed.settings?.customHolidays || def.settings.customHolidays
+          }
+        };
+      } catch (e) {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Errore salvataggio locale');
+      }
+    }
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function formatDateKey(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+    function parseDateKey(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12, 0, 0); }
+    function formatEuro(v) { return Number(v || 0).toFixed(2).replace('.', ',') + '€'; }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function applyFontScale() {
+      const scale = Math.min(130, Math.max(85, Number(state.settings.fontScale) || 100));
+      state.settings.fontScale = scale;
+      document.documentElement.style.fontSize = '16px';
+      const lbl = document.getElementById('fontScaleLabel');
+      if (lbl) lbl.textContent = `${scale}%`;
+    }
+
+    function getHolidayName(dateKey) {
+      if (HOLIDAYS_IT[dateKey]) return HOLIDAYS_IT[dateKey];
+      const mmdd = dateKey.slice(5);
+      const custom = state.settings.customHolidays.find(h => h.mmdd === mmdd);
+      return custom ? custom.name : null;
+    }
+
+    function getAllowanceById(id) {
+      return state.settings.allowances.find(a => a.id === id);
+    }
+
+    // Conversione Netta/Lorda in base all'aliquota IRPEF impostata
+    function convertAmount(amount, fromType) {
+      const mode = state.settings.payMode; // 'netta' | 'lorda'
+      const rate = Math.min(60, Math.max(0, Number(state.settings.irpef) || 35)) / 100;
+      if (fromType === mode) return amount;
+      if (fromType === 'netta' && mode === 'lorda') return amount / (1 - rate);
+      if (fromType === 'lorda' && mode === 'netta') return amount * (1 - rate);
+      return amount;
+    }
+
+    // Calcolo automatico indennità del singolo giorno (es. 3,54 / 11,16 / 16,24 / 24,51 / 39,86)
+    function calculateDayAllowances(dateKey, entry) {
+      if (!entry) return { total: 0, items: [] };
+      const items = [];
+      const d = parseDateKey(dateKey);
+      const isSpecial = isSuperHoliday(dateKey);
+      const isHolidayOrSun = d.getDay() === 0 || Boolean(getHolidayInfo(dateKey));
+      const shiftMeta = entry.shift ? SHIFT_TYPES[entry.shift] : null;
+      const isWork = shiftMeta && shiftMeta.hours > 0;
+
+      if (isWork) {
+        if (isSpecial) {
+          const spec = getAllowanceById('specHol');
+          if (spec) items.push({ label: spec.name, val: convertAmount(spec.amount, spec.type) });
+        } else if (isHolidayOrSun) {
+          const hol = getAllowanceById('holiday');
+          if (hol) items.push({ label: hol.name, val: convertAmount(hol.amount, hol.type) });
+        }
+
+        const nightH = shiftMeta.nightHours || 0;
+        if (nightH > 0) {
+          const nAllow = getAllowanceById('night');
+          if (nAllow) {
+            items.push({ label: `${nightH}h ${nAllow.name.replace(' (€/h)', '')}`, val: convertAmount(nAllow.amount * nightH, nAllow.type) });
+          }
+        }
+
+        if (entry.external) {
+          const ext = getAllowanceById('ext');
+          if (ext) items.push({ label: ext.name, val: convertAmount(ext.amount, ext.type) });
+        }
+      }
+
+      if (Array.isArray(entry.extraAllowIds)) {
+        entry.extraAllowIds.forEach(id => {
+          const a = getAllowanceById(id);
+          if (a) items.push({ label: a.name, val: convertAmount(a.amount, a.type) });
+        });
+      }
+
+      const total = items.reduce((s, i) => s + i.val, 0);
+      return { total, items };
+    }
+
+    // =========================================================================
+    // SPLASH SCREEN
+    // =========================================================================
+    function initSplash() {
+      const welcome = document.getElementById('splashWelcome');
+      const rank = document.getElementById('splashRank');
+      welcome.textContent = `Benvenuto ${state.settings.userName || 'Giuseppe'}`;
+      rank.textContent = `Polizia di Stato · ${state.settings.rank || 'Agente'}`;
+
+      const splash = document.getElementById('splashScreen');
+      const closeSplash = () => splash.classList.add('splash-hidden');
+
+      splash.addEventListener('click', closeSplash);
+      document.getElementById('btnEnterApp').addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeSplash();
+      });
+
+      setTimeout(closeSplash, 2200);
+    }
+
+    // =========================================================================
+    // RENDER CALENDARIO (TEMA SCURO ISTITUZIONALE)
+    // =========================================================================
+    function renderCalendar() {
+      const y = viewDate.getFullYear();
+      const m = viewDate.getMonth();
+      const todayKey = formatDateKey(new Date());
+
+      document.getElementById('calendarTitle').textContent =
+        viewDate.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(y, m, 1);
+      const startDow = (firstDay.getDay() + 6) % 7; // lun=0
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const prevMonthDays = new Date(y, m, 0).getDate();
+      const numRows = Math.ceil((startDow + daysInMonth) / 7);
+      const totalCells = numRows * 7;
+
+      let monthTotal = 0;
+      let workedDays = 0;
+
+      for (let i = 0; i < totalCells; i++) {
+        let cellDate, inCurrent = true;
+        if (i < startDow) {
+          cellDate = new Date(y, m - 1, prevMonthDays - startDow + i + 1);
+          inCurrent = false;
+        } else if (i >= startDow + daysInMonth) {
+          cellDate = new Date(y, m + 1, i - (startDow + daysInMonth) + 1);
+          inCurrent = false;
+        } else {
+          cellDate = new Date(y, m, i - startDow + 1);
+        }
+
+        const key = formatDateKey(cellDate);
+        const dayNum = cellDate.getDate();
+        const isSun = cellDate.getDay() === 0;
+        const isToday = key === todayKey;
+        const holInfo = getHolidayInfo(key);
+        const isSuper = holInfo?.type === 'super';
+        const isHoliday = holInfo?.type === 'holiday';
+        const entry = state.entries[key];
+        const calc = calculateDayAllowances(key, entry);
+
+        if (inCurrent) {
+          monthTotal += calc.total;
+          const shiftMetaCheck = entry?.shift ? SHIFT_TYPES[entry.shift] : null;
+          if (shiftMetaCheck && shiftMetaCheck.hours > 0 && !entry?.badge) {
+            workedDays += 1;
+          }
+        }
+
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = `cal-cell p-1 flex flex-col justify-between items-stretch text-left ${
+          isToday ? 'cal-cell-today' : ''
+        } ${isSuper ? 'cal-cell-super' : (isHoliday ? 'cal-cell-holiday' : '')} ${!inCurrent ? 'opacity-35' : ''}`;
+
+        // Colore numero giorno
+        let numClass = 'text-[#f1f5f9]';
+        if (isSuper) {
+          numClass = 'text-amber-300';
+        } else if (isSun || isHoliday) {
+          numClass = 'text-[#ef5350]';
+        }
+
+        const scale = (Number(state.settings.fontScale) || 100) / 100;
+        const numSizePx = (12 * scale).toFixed(1);
+        const badgeSizePx = (8 * scale).toFixed(1);
+        const shiftSizePx = (9 * scale).toFixed(1);
+        const amtSizePx = (8 * scale).toFixed(1);
+
+        const holTagHtml = isSuper
+          ? `<span style="font-size:${badgeSizePx}px" class="font-black px-1 rounded bg-amber-400 text-[#061326] leading-tight">SF</span>`
+          : (isHoliday ? `<span style="font-size:${badgeSizePx}px" class="font-black px-1 rounded bg-[#c62828]/80 text-white leading-tight">F</span>` : '');
+
+        const badge = entry?.badge || '';
+        const shiftMeta = entry?.shift ? SHIFT_TYPES[entry.shift] : null;
+
+        let shiftBadgeHtml = '';
+        if (shiftMeta) {
+          let pillStyle = 'bg-[#2596e8]/20 text-[#38bdf8] border-[#38bdf8]/30';
+          if (shiftMeta.code === 'R' || shiftMeta.code === 'RS') {
+            pillStyle = 'bg-emerald-500/15 text-emerald-300 border-emerald-400/25';
+          } else if (shiftMeta.code === 'N') {
+            pillStyle = 'bg-indigo-500/25 text-indigo-200 border-indigo-400/35';
+          } else if (shiftMeta.code === 'AGG') {
+            pillStyle = 'bg-sky-500/20 text-sky-300 border-sky-400/30';
+          }
+          shiftBadgeHtml = `<span style="font-size:${shiftSizePx}px" class="inline-block font-bold px-1 py-[1px] rounded border leading-tight truncate max-w-full ${pillStyle}">${shiftMeta.code === 'AGG' ? 'AGG' : shiftMeta.cellText}</span>`;
+        }
+
+        const amtHtml = (state.settings.showAmountsInCells && calc.total > 0)
+          ? `<span style="font-size:${amtSizePx}px" class="font-semibold leading-none ${state.settings.payMode === 'lorda' ? 'text-[#ef5350]' : 'text-[#38bdf8]'}">${formatEuro(calc.total)}</span>`
+          : '';
+
+        cell.innerHTML = `
+          <div class="w-full flex items-center justify-between gap-0.5">
+            <div>${holTagHtml}</div>
+            <span style="font-size:${numSizePx}px" class="leading-none font-bold ${numClass}">${dayNum}</span>
+          </div>
+          <div class="w-full my-0.5 min-h-[12px] flex items-center justify-center">
+            ${badge ? `<span style="font-size:${badgeSizePx}px" class="w-full text-center bg-amber-400/90 text-[#061326] font-extrabold rounded px-0.5 py-[1px] leading-tight truncate">${badge}</span>` : ''}
+          </div>
+          <div class="w-full flex flex-col items-start gap-0.5 min-w-0">
+            ${shiftBadgeHtml}
+            ${amtHtml}
+          </div>
+        `;
+
+        cell.addEventListener('click', () => {
+          selectedDayKey = key;
+          openDayModal(key);
+        });
+        grid.appendChild(cell);
+      }
+
+      const totEl = document.getElementById('calFooterTotal');
+      totEl.textContent = '€ ' + monthTotal.toFixed(2).replace('.', ',');
+      totEl.className = `font-bold text-sm ${
+        state.settings.payMode === 'lorda' ? 'text-[#ef5350]' : 'text-[#38bdf8]'
+      }`;
+      document.getElementById('calFooterDays').textContent = `${workedDays} gg`;
+      document.getElementById('btnToggleAmounts').textContent =
+        `€ in celle: ${state.settings.showAmountsInCells ? 'ON' : 'OFF'}`;
+    }
+
+    // =========================================================================
+    // RENDER RIEPILOGO
+    // =========================================================================
+    function renderSummary() {
+      const y = viewDate.getFullYear();
+      const m = viewDate.getMonth();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+      document.getElementById('summaryTitle').textContent =
+        viewDate.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+      document.getElementById('sumPayModeLabel').textContent =
+        `Visualizzazione ${state.settings.payMode === 'lorda' ? 'Lorda' : 'Netta'} (IRPEF ${state.settings.irpef}%)`;
+
+      let totalPay = 0;
+      let totalWorkHours = 0;
+      let totalOT = 0;
+      const itemTotals = {};
+      const absenceUsed = {};
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${y}-${pad2(m + 1)}-${pad2(d)}`;
+        const entry = state.entries[key];
+        if (!entry) continue;
+        if (entry.shift && SHIFT_TYPES[entry.shift]) {
+          totalWorkHours += SHIFT_TYPES[entry.shift].hours || 0;
+        }
+        totalOT += Number(entry.ot) || 0;
+        const calc = calculateDayAllowances(key, entry);
+        totalPay += calc.total;
+        calc.items.forEach(it => {
+          const cleanName = it.label.replace(/^\d+h\s+/, '');
+          itemTotals[cleanName] = (itemTotals[cleanName] || 0) + it.val;
+        });
+      }
+
+      // Conteggio annuale assenze per residui
+      Object.keys(state.entries).forEach(k => {
+        if (!k.startsWith(String(y) + '-')) return;
+        const b = state.entries[k].badge;
+        if (b) absenceUsed[b] = (absenceUsed[b] || 0) + 1;
+      });
+
+      const payEl = document.getElementById('sumTotalPay');
+      payEl.textContent = '€ ' + totalPay.toFixed(2).replace('.', ',');
+      payEl.className = `text-2xl font-extrabold mt-1 ${state.settings.payMode === 'lorda' ? 'text-[#ef5350]' : 'text-[#38bdf8]'}`;
+
+      document.getElementById('sumWorkHours').textContent = `${totalWorkHours} h`;
+      document.getElementById('sumOTHours').textContent = `${totalOT.toFixed(1).replace('.', ',')} h`;
+      const exc = totalOT - Number(state.settings.monteOre || 55);
+      document.getElementById('sumOTMonte').textContent =
+        exc > 0 ? `Eccedenti: +${exc.toFixed(1)} h (monte ${state.settings.monteOre}h)` : `Monte ore: ${state.settings.monteOre} h`;
+
+      const listEl = document.getElementById('sumAllowancesList');
+      const keys = Object.keys(itemTotals);
+      listEl.innerHTML = keys.length
+        ? keys.map(k => `<div class="flex justify-between text-[#f1f5f9]"><span class="truncate pr-2 text-[#94a3b8]">${k}</span><span class="font-bold shrink-0">${formatEuro(itemTotals[k])}</span></div>`).join('')
+        : '<p class="text-xs text-[#94a3b8]">Nessuna indennità maturata in questo mese.</p>';
+
+      const absEl = document.getElementById('sumAbsencesList');
+      absEl.innerHTML = state.settings.absences.map(a => {
+        const used = absenceUsed[a.id] || 0;
+        const remText = a.total > 0 ? `Res: ${a.total - used}${a.unit}` : `Usati: ${used}`;
+        return `
+          <div class="bg-[#061326] border border-[#1b3a63] rounded-xl p-2.5 flex items-center justify-between">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-[#f1f5f9] truncate">${a.id}</div>
+              <div class="text-[10px] text-[#94a3b8] truncate">${a.name}</div>
+            </div>
+            <span class="text-[11px] font-bold text-[#38bdf8] shrink-0">${remText}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // MODALE GIORNO
+    // =========================================================================
+    function openDayModal(dateKey) {
+      selectedDayKey = dateKey;
+      const d = parseDateKey(dateKey);
+      const holInfo = getHolidayInfo(dateKey);
+      const holEl = document.getElementById('modalHolLabel');
+      if (holInfo) {
+        holEl.textContent = holInfo.type === 'super'
+          ? `Super Festivo: ${holInfo.name}`
+          : `Festività: ${holInfo.name}`;
+        holEl.className = `text-xs font-semibold ${holInfo.type === 'super' ? 'text-amber-300' : 'text-[#ef5350]'}`;
+        holEl.classList.remove('hidden');
+      } else {
+        holEl.classList.add('hidden');
+      }
+
+      const entry = state.entries[dateKey] || {};
+      modalShift = entry.shift || null;
+
+      document.getElementById('modalStartTime').value = entry.start || state.settings.defaultStart || '07:00';
+      document.getElementById('modalEndTime').value = entry.end || '13:00';
+      document.getElementById('modalExternal').checked = entry.external !== undefined ? Boolean(entry.external) : true;
+      document.getElementById('modalOT').value = entry.ot || '';
+      document.getElementById('modalNote').value = entry.note || '';
+
+      // Select badge assenza
+      const badgeSel = document.getElementById('modalBadge');
+      badgeSel.innerHTML = `<option value="">Nessun badge</option>` +
+        state.settings.absences.map(a => `<option value="${a.id}">${a.id} — ${a.name}</option>`).join('');
+      badgeSel.value = entry.badge || '';
+
+      // Extra allowances checkboxes
+      const extraBox = document.getElementById('modalExtraAllows');
+      const extras = state.settings.allowances.filter(a => !a.system);
+      const selectedExtras = new Set(entry.extraAllowIds || []);
+      extraBox.innerHTML = extras.map(a => `
+        <label class="flex items-center gap-2 bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] rounded-xl px-2.5 py-2 text-[11px] font-medium">
+          <input type="checkbox" class="extra-allow-chk accent-[#2596e8]" value="${a.id}" ${selectedExtras.has(a.id) ? 'checked' : ''} />
+          <span class="truncate">${a.name}</span>
+        </label>
+      `).join('');
+
+      renderModalShiftGrid();
+      updateModalPreview();
+
+      extraBox.querySelectorAll('.extra-allow-chk').forEach(c => c.addEventListener('change', updateModalPreview));
+      document.getElementById('modalExternal').onchange = updateModalPreview;
+      document.getElementById('dayModal').classList.remove('hidden');
+    }
+
+    function renderModalShiftGrid() {
+      const grid = document.getElementById('modalShiftGrid');
+      grid.innerHTML = Object.values(SHIFT_TYPES).map(s => {
+        const active = modalShift === s.code;
+        return `
+          <button type="button" data-shift="${s.code}"
+                  class="py-2 px-1 rounded-xl border text-center text-xs font-bold transition active:scale-95 ${
+                    active ? 'bg-[#2596e8] border-[#38bdf8] text-white shadow' : 'bg-[#061326] border-[#1b3a63] text-[#94a3b8]'
+                  }">
+            <div>${s.label}</div>
+            ${s.start ? `<div class="text-[9px] font-normal opacity-80">${s.start}-${s.end}</div>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-shift]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const code = btn.dataset.shift;
+          modalShift = code;
+          const meta = SHIFT_TYPES[code];
+          if (meta.start) document.getElementById('modalStartTime').value = meta.start;
+          if (meta.end) document.getElementById('modalEndTime').value = meta.end;
+          document.getElementById('modalExternal').checked = meta.external;
+          renderModalShiftGrid();
+          updateModalPreview();
+        });
+      });
+    }
+
+    function updateModalPreview() {
+      const extras = Array.from(document.querySelectorAll('.extra-allow-chk:checked')).map(c => c.value);
+      const draft = {
+        shift: modalShift,
+        external: document.getElementById('modalExternal').checked,
+        extraAllowIds: extras
+      };
+      const calc = calculateDayAllowances(selectedDayKey, draft);
+      document.getElementById('modalDayTotal').textContent = '€ ' + calc.total.toFixed(2).replace('.', ',');
+      document.getElementById('modalDayBreakdown').innerHTML = calc.items.length
+        ? calc.items.map(i => `<div class="flex justify-between"><span>${i.label}</span><span class="font-bold">${formatEuro(i.val)}</span></div>`).join('')
+        : '<span>Nessuna indennità calcolata.</span>';
+    }
+
+    function saveDayModal() {
+      const extraAllowIds = Array.from(document.querySelectorAll('.extra-allow-chk:checked')).map(c => c.value);
+      const entry = {
+        shift: modalShift,
+        start: document.getElementById('modalStartTime').value,
+        end: document.getElementById('modalEndTime').value,
+        external: document.getElementById('modalExternal').checked,
+        badge: document.getElementById('modalBadge').value,
+        extraAllowIds,
+        ot: parseFloat(document.getElementById('modalOT').value) || 0,
+        note: document.getElementById('modalNote').value.trim()
+      };
+
+      if (!entry.shift && !entry.badge && !entry.note && entry.ot === 0 && extraAllowIds.length === 0) {
+        delete state.entries[selectedDayKey];
+      } else {
+        state.entries[selectedDayKey] = entry;
+      }
+      saveState();
+      renderCalendar();
+      renderSummary();
+      document.getElementById('dayModal').classList.add('hidden');
+      showToast('Giorno salvato');
+    }
+
+    // =========================================================================
+    // IMPOSTAZIONI RENDER & HANDLERS
+    // =========================================================================
+    function renderSettings() {
+      const rankSel = document.getElementById('cfgRank');
+      rankSel.innerHTML = PS_RANKS.map(r => `<option value="${r}">${r}</option>`).join('');
+
+      document.getElementById('cfgUserName').value = state.settings.userName || 'Giuseppe';
+      rankSel.value = state.settings.rank || 'Agente';
+      document.getElementById('cfgIrpef').value = state.settings.irpef ?? 35;
+      document.getElementById('cfgPayMode').value = state.settings.payMode || 'netta';
+      document.getElementById('cfgMonteOre').value = state.settings.monteOre ?? 55;
+      document.getElementById('cfgDefaultStart').value = state.settings.defaultStart || '07:00';
+      document.getElementById('cfgGenStart').value = formatDateKey(new Date());
+      applyFontScale();
+
+      renderRotationChips();
+      renderSettingsAllowances();
+      renderSettingsAbsences();
+      renderCustomHolidays();
+    }
+
+    function renderRotationChips() {
+      const box = document.getElementById('rotationChips');
+      box.innerHTML = state.settings.rotation.map((code, idx) => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#061326] border border-[#1b3a63] text-[#38bdf8] text-xs font-bold">
+          ${idx + 1}. ${code}
+          <button type="button" data-rm-rot="${idx}" class="text-[#94a3b8] hover:text-[#ef5350]">×</button>
+        </span>
+      `).join('');
+      box.querySelectorAll('[data-rm-rot]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.settings.rotation.length <= 1) return;
+          state.settings.rotation.splice(Number(btn.dataset.rmRot), 1);
+          saveState();
+          renderRotationChips();
+        });
+      });
+    }
+
+    function renderSettingsAllowances() {
+      const list = document.getElementById('settingsAllowancesList');
+      list.innerHTML = state.settings.allowances.map((a, idx) => `
+        <div class="px-4 py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-[#f1f5f9] truncate">${a.name}</div>
+            <span class="text-[10px] font-bold uppercase ${a.type === 'lorda' ? 'text-[#ef5350]' : 'text-[#38bdf8]'}">${a.type}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input type="number" step="0.01" min="0" value="${a.amount}" data-allow-idx="${idx}"
+                   class="w-20 rounded-lg bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2 py-1 text-xs text-right font-bold" />
+            ${!a.system ? `<button type="button" data-del-allow="${idx}" class="text-[#ef5350] text-xs font-bold px-1">✕</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-allow-idx]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          state.settings.allowances[Number(inp.dataset.allowIdx)].amount = parseFloat(inp.value) || 0;
+          saveState();
+          renderCalendar();
+          renderSummary();
+          showToast('Indennità aggiornata');
+        });
+      });
+      list.querySelectorAll('[data-del-allow]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.settings.allowances.splice(Number(btn.dataset.delAllow), 1);
+          saveState();
+          renderSettingsAllowances();
+        });
+      });
+    }
+
+    function renderSettingsAbsences() {
+      const list = document.getElementById('settingsAbsencesList');
+      list.innerHTML = state.settings.absences.map((a, idx) => `
+        <div class="px-4 py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-[#f1f5f9]">${a.id} — <span class="font-medium text-[#94a3b8]">${a.name}</span></div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <input type="number" min="0" step="1" value="${a.total}" data-abs-idx="${idx}"
+                   class="w-16 rounded-lg bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] px-2 py-1 text-xs text-right font-bold" />
+            <span class="text-[11px] text-[#94a3b8] w-5">${a.unit}</span>
+          </div>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-abs-idx]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          state.settings.absences[Number(inp.dataset.absIdx)].total = parseInt(inp.value, 10) || 0;
+          saveState();
+          renderSummary();
+          showToast('Contatore aggiornato');
+        });
+      });
+    }
+
+    function renderCustomHolidays() {
+      const list = document.getElementById('customHolList');
+      list.innerHTML = state.settings.customHolidays.map((h, idx) => `
+        <div class="flex items-center justify-between bg-[#c62828]/15 border border-[#c62828]/40 rounded-xl px-3 py-2 text-xs">
+          <span class="font-semibold text-[#ef5350]">${h.mmdd.slice(3)}/${h.mmdd.slice(0,2)} — ${h.name}</span>
+          <button type="button" data-del-hol="${idx}" class="text-[#ef5350] font-bold">✕</button>
+        </div>
+      `).join('');
+      list.querySelectorAll('[data-del-hol]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.settings.customHolidays.splice(Number(btn.dataset.delHol), 1);
+          saveState();
+          renderCustomHolidays();
+          renderCalendar();
+        });
+      });
+    }
+
+    // =========================================================================
+    // NAVIGAZIONE & EVENTI
+    // =========================================================================
+    function switchView(view) {
+      document.body.classList.toggle('view-calendar-locked', view === 'calendar');
+      ['calendar', 'summary', 'settings'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+      });
+      if (view === 'calendar') renderCalendar();
+      if (view === 'summary') renderSummary();
+      if (view === 'settings') renderSettings();
+      if (view !== 'calendar') window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function changeMonth(delta) {
+      viewDate.setMonth(viewDate.getMonth() + delta);
+      renderCalendar();
+      renderSummary();
+    }
+
+    // Swipe orizzontale su calendario (soglia 60px)
+    const calSection = document.getElementById('view-calendar');
+    let tStartX = 0, tStartY = 0;
+    calSection.addEventListener('touchstart', (e) => {
+      tStartX = e.changedTouches[0].screenX;
+      tStartY = e.changedTouches[0].screenY;
+    }, { passive: true });
+    calSection.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].screenX - tStartX;
+      const dy = e.changedTouches[0].screenY - tStartY;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        changeMonth(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
+    document.querySelectorAll('.nav-tab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.nav)));
+    document.getElementById('btnNavHome').addEventListener('click', () => switchView('calendar'));
+    document.getElementById('btnHeaderHome').addEventListener('click', () => switchView('calendar'));
+    document.getElementById('btnNavInsert').addEventListener('click', () => openDayModal(selectedDayKey));
+
+    document.getElementById('btnGoToday').addEventListener('click', () => {
+      viewDate = new Date();
+      viewDate.setDate(1);
+      selectedDayKey = formatDateKey(new Date());
+      renderCalendar();
+      showToast('Oggi');
+    });
+
+    document.getElementById('btnSumPrev').addEventListener('click', () => changeMonth(-1));
+    document.getElementById('btnSumNext').addEventListener('click', () => changeMonth(1));
+
+    document.getElementById('btnToggleAmounts').addEventListener('click', () => {
+      state.settings.showAmountsInCells = !state.settings.showAmountsInCells;
+      saveState();
+      renderCalendar();
+    });
+
+    // Modale Vai..
+    document.getElementById('btnOpenGoto').addEventListener('click', () => {
+      document.getElementById('gotoMonth').value = String(viewDate.getMonth());
+      document.getElementById('gotoYear').value = String(viewDate.getFullYear());
+      document.getElementById('gotoModal').classList.remove('hidden');
+    });
+    document.getElementById('btnCancelGoto').addEventListener('click', () => document.getElementById('gotoModal').classList.add('hidden'));
+    document.getElementById('btnConfirmGoto').addEventListener('click', () => {
+      const m = Number(document.getElementById('gotoMonth').value);
+      const y = Number(document.getElementById('gotoYear').value) || 2026;
+      viewDate = new Date(y, m, 1);
+      renderCalendar();
+      renderSummary();
+      document.getElementById('gotoModal').classList.add('hidden');
+    });
+
+    // Modale Ricerca
+    document.getElementById('btnOpenSearch').addEventListener('click', () => {
+      document.getElementById('searchModal').classList.remove('hidden');
+      document.getElementById('searchInput').focus();
+    });
+    document.getElementById('btnCloseSearch').addEventListener('click', () => document.getElementById('searchModal').classList.add('hidden'));
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      const box = document.getElementById('searchResults');
+      if (!q) { box.innerHTML = ''; return; }
+      const hits = Object.entries(state.entries).filter(([k, v]) => {
+        const sLabel = v.shift ? SHIFT_TYPES[v.shift]?.label || '' : '';
+        return `${k} ${v.badge || ''} ${v.note || ''} ${sLabel}`.toLowerCase().includes(q);
+      });
+      box.innerHTML = hits.length
+        ? hits.map(([k, v]) => `<button type="button" data-jump="${k}" class="w-full text-left p-2 rounded-lg bg-[#061326] border border-[#1b3a63] text-[#f1f5f9] hover:border-[#38bdf8]"><strong>${k}</strong> • ${v.badge || ''} ${v.shift || ''} ${v.note || ''}</button>`).join('')
+        : '<p class="text-[#94a3b8]">Nessun risultato.</p>';
+      box.querySelectorAll('[data-jump]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const d = parseDateKey(btn.dataset.jump);
+          viewDate = new Date(d.getFullYear(), d.getMonth(), 1);
+          document.getElementById('searchModal').classList.add('hidden');
+          switchView('calendar');
+          openDayModal(btn.dataset.jump);
+        });
+      });
+    });
+
+    // Modale Giorno
+    document.getElementById('btnCloseDayModal').addEventListener('click', () => document.getElementById('dayModal').classList.add('hidden'));
+    document.getElementById('btnSaveDay').addEventListener('click', saveDayModal);
+    document.getElementById('btnClearDay').addEventListener('click', () => {
+      delete state.entries[selectedDayKey];
+      saveState();
+      renderCalendar();
+      renderSummary();
+      document.getElementById('dayModal').classList.add('hidden');
+      showToast('Giorno svuotato');
+    });
+
+    // Salva Profilo
+    document.getElementById('btnSaveProfile').addEventListener('click', () => {
+      state.settings.userName = document.getElementById('cfgUserName').value.trim() || 'Giuseppe';
+      state.settings.rank = document.getElementById('cfgRank').value;
+      state.settings.irpef = Number(document.getElementById('cfgIrpef').value) || 35;
+      state.settings.payMode = document.getElementById('cfgPayMode').value;
+      state.settings.monteOre = Number(document.getElementById('cfgMonteOre').value) || 55;
+      state.settings.defaultStart = document.getElementById('cfgDefaultStart').value || '07:00';
+      saveState();
+      renderCalendar();
+      renderSummary();
+      showToast('Profilo e aliquote salvati');
+    });
+
+    // Grandezza caratteri A- / A+
+    document.getElementById('btnFontMinus').addEventListener('click', () => {
+      state.settings.fontScale = Math.max(85, (Number(state.settings.fontScale) || 100) - 5);
+      applyFontScale();
+      renderCalendar();
+      saveState();
+    });
+    document.getElementById('btnFontPlus').addEventListener('click', () => {
+      state.settings.fontScale = Math.min(130, (Number(state.settings.fontScale) || 100) + 5);
+      applyFontScale();
+      renderCalendar();
+      saveState();
+    });
+    document.getElementById('btnFontPlus').addEventListener('click', () => {
+      state.settings.fontScale = Math.min(130, (Number(state.settings.fontScale) || 100) + 5);
+      applyFontScale();
+      saveState();
+    });
+
+    // Turnazione
+    document.getElementById('btnAddRotStep').addEventListener('click', () => {
+      state.settings.rotation.push(document.getElementById('addRotCode').value);
+      saveState();
+      renderRotationChips();
+    });
+    document.getElementById('btnResetRot').addEventListener('click', () => {
+      state.settings.rotation = ['S', 'P', 'M', 'N', 'R'];
+      saveState();
+      renderRotationChips();
+    });
+    document.getElementById('btnPresetQuinta').addEventListener('click', () => {
+      state.settings.rotation = ['S', 'P', 'M', 'N', 'R'];
+      saveState();
+      renderRotationChips();
+      showToast('Preset Quinta caricato');
+    });
+    document.getElementById('btnPresetCorta').addEventListener('click', () => {
+      state.settings.rotation = ['M8', 'RI', 'M8', 'RI', 'M8', 'R', 'RS'];
+      saveState();
+      renderRotationChips();
+      showToast('Preset Settimana Corta caricato');
+    });
+    document.getElementById('btnPresetLungaM').addEventListener('click', () => {
+      state.settings.rotation = ['M8', 'M8', 'M8', 'M8', 'M8', 'M8', 'RS'];
+      saveState();
+      renderRotationChips();
+      showToast('Preset Settimana Lunga (Mattina) caricato');
+    });
+    document.getElementById('btnPresetLungaP').addEventListener('click', () => {
+      state.settings.rotation = ['P14', 'P14', 'P14', 'P14', 'P14', 'P14', 'RS'];
+      saveState();
+      renderRotationChips();
+      showToast('Preset Settimana Lunga (Pomeriggio) caricato');
+    });
+    document.getElementById('btnGenerateRotation').addEventListener('click', () => {
+      const startStr = document.getElementById('cfgGenStart').value;
+      if (!startStr) return showToast('Seleziona data di inizio');
+      const months = Math.max(1, Math.min(24, Number(document.getElementById('cfgGenMonths').value) || 6));
+      const rot = state.settings.rotation;
+      const start = parseDateKey(startStr);
+      const totalDays = months * 31;
+      for (let i = 0; i < totalDays; i++) {
+        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        const k = formatDateKey(d);
+        const code = rot[i % rot.length];
+        const meta = SHIFT_TYPES[code];
+        const prev = state.entries[k] || {};
+        state.entries[k] = {
+          ...prev,
+          shift: code,
+          start: meta.start,
+          end: meta.end,
+          external: meta.external
+        };
+      }
+      saveState();
+      renderCalendar();
+      showToast(`Turnazione applicata per ${months} mesi`);
+    });
+
+    // Nuova Indennità
+    document.getElementById('btnToggleNewAllow').addEventListener('click', () => {
+      document.getElementById('newAllowanceBox').classList.toggle('hidden');
+    });
+    document.getElementById('btnCreateAllowance').addEventListener('click', () => {
+      const name = document.getElementById('newAllowName').value.trim();
+      const val = parseFloat(document.getElementById('newAllowVal').value) || 0;
+      const type = document.getElementById('newAllowType').value;
+      if (!name) return;
+      state.settings.allowances.push({ id: 'c_' + Date.now(), name, amount: val, type, system: false });
+      document.getElementById('newAllowName').value = '';
+      document.getElementById('newAllowVal').value = '';
+      document.getElementById('newAllowanceBox').classList.add('hidden');
+      saveState();
+      renderSettingsAllowances();
+      showToast('Nuova indennità aggiunta');
+    });
+
+    // Festività personalizzata
+    document.getElementById('btnAddCustomHol').addEventListener('click', () => {
+      const d = Number(document.getElementById('customHolDay').value);
+      const m = document.getElementById('customHolMonth').value;
+      const name = document.getElementById('customHolName').value.trim();
+      if (!d || d < 1 || d > 31 || !name) return;
+      state.settings.customHolidays.push({ mmdd: `${m}-${pad2(d)}`, name });
+      document.getElementById('customHolDay').value = '';
+      document.getElementById('customHolName').value = '';
+      saveState();
+      renderCustomHolidays();
+      renderCalendar();
+      showToast('Festività aggiunta');
+    });
+
+    // Backup & Ripristino
+    document.getElementById('btnExportJSON').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'turni_ps_backup.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('Backup JSON esportato');
+    });
+    document.getElementById('inputImportJSON').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (!parsed.entries || !parsed.settings) throw new Error();
+        state = parsed;
+        saveState();
+        renderSettings();
+        renderCalendar();
+        renderSummary();
+        showToast('Backup importato con successo');
+      } catch {
+        showToast('File JSON non valido');
+      } finally {
+        e.target.value = '';
+      }
+    });
+    document.getElementById('btnExportCSV').addEventListener('click', () => {
+      const y = viewDate.getFullYear(), m = viewDate.getMonth();
+      const dim = new Date(y, m + 1, 0).getDate();
+      const rows = [['Data', 'Turno', 'Badge', 'Straord_h', 'Indennita_Euro', 'Note']];
+      for (let d = 1; d <= dim; d++) {
+        const k = `${y}-${pad2(m + 1)}-${pad2(d)}`;
+        const e = state.entries[k] || {};
+        const c = calculateDayAllowances(k, e);
+        rows.push([k, e.shift || '', e.badge || '', e.ot || 0, c.total.toFixed(2).replace('.', ','), `"${(e.note || '').replace(/"/g, '""')}"`]);
+      }
+      const blob = new Blob(['\uFEFF' + rows.map(r => r.join(';')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `turni_ps_${y}_${pad2(m + 1)}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('CSV esportato');
+    });
+
+    document.getElementById('btnAskReset').addEventListener('click', () => document.getElementById('resetModal').classList.remove('hidden'));
+    document.getElementById('btnCancelReset').addEventListener('click', () => document.getElementById('resetModal').classList.add('hidden'));
+    document.getElementById('btnConfirmReset').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state = defaultState();
+      document.getElementById('resetModal').classList.add('hidden');
+      renderSettings();
+      renderCalendar();
+      renderSummary();
+      showToast('Tutti i dati sono stati azzerati');
+    });
+
+    // Registrazione Service Worker PWA
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+      });
+    }
+
+    // Avvio
+    initSplash();
+    applyFontScale();
+    document.body.classList.add('view-calendar-locked');
+    renderCalendar();
+    renderSummary();
+  </script>
+</body>
+</html>
